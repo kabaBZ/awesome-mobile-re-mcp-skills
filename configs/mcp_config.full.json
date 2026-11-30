@@ -1,0 +1,79 @@
+{
+  "mcpServers": {
+    "ida-pro-mcp": {
+      "command": "uvx",
+      "args": [
+        "ida-pro-mcp"
+      ]
+    },
+    "ghidra": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/LaurieWired/GhidraMCP",
+        "ghidra-mcp",
+        "--ghidra-server",
+        "http://127.0.0.1:8080/"
+      ]
+    },
+    "jadx-mcp-server": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/PATH/TO/jadx_mcp_server",
+        "run",
+        "jadx_mcp.py"
+      ]
+    },
+    "radare2": {
+      "command": "r2pm",
+      "args": [
+        "-r",
+        "r2mcp"
+      ]
+    },
+    "frida": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "frida-mobile-mcp"
+      ],
+      "env": {
+        "FRIDA_DEVICE_ID": "YOUR_DEVICE_SERIAL"
+      }
+    },
+    "adb": {
+      "command": "adbmcp",
+      "args": [],
+      "env": {
+        "ADB_SERIAL": "YOUR_DEVICE_SERIAL"
+      }
+    },
+    "ios-simulator": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "ios-simulator-mcp"
+      ]
+    },
+    "lldb-mcp": {
+      "command": "python3",
+      "args": [
+        "/PATH/TO/lldb-mcp/lldb_mcp.py"
+      ]
+    },
+    "mitmproxy-mcp": {
+      "command": "uvx",
+      "args": [
+        "mitmproxy-mcp"
+      ]
+    },
+    "x64dbg": {
+      "type": "http",
+      "url": "http://localhost:9094/",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN_HERE"
+      }
+    }
+  }
+}

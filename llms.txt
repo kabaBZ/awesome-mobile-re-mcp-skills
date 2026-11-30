@@ -1,0 +1,27 @@
+# Awesome Mobile Reverse Engineering MCP & Agent Skills — Muyang RE & AI (和沐阳学逆向与Ai)
+
+> Curated, live-verified Model Context Protocol (MCP) servers, field-tested pitfall matrices, scenario-split MCP configuration templates, and 4 original production-grade Agent Skills (`SKILL.md`) for Android and iOS Mobile Reverse Engineering. Maintained by Muyang (`和沐阳学逆向与Ai` / `Muyang RE & AI`).
+
+## Core Repository Resources
+
+- [Chinese Guide & Pitfall Matrix (README.md)](https://github.com/muyang520/awesome-mobile-re-mcp-skills/blob/main/README.md): Complete Chinese guide covering 30+ verified Reverse Engineering MCP servers (IDA Pro, Ghidra, JADX, radare2, Frida 17, Unidbg, trace-ui, LLDB, ADB, mitmproxy, Burp Suite) with real compatibility & token-optimization notes.
+- [English Guide & Pitfall Matrix (README_EN.md)](https://github.com/muyang520/awesome-mobile-re-mcp-skills/blob/main/README_EN.md): Complete English documentation and installation instructions for Claude Code, Google Antigravity, Cursor, Windsurf, and Codex.
+- [Android RE MCP Profile](https://github.com/muyang520/awesome-mobile-re-mcp-skills/blob/main/configs/mcp_config.android-re.json): Ready-to-use 5-server MCP config (`jadx-ai-mcp`, `ida-pro-mcp`, `frida-mobile-mcp`, `adbmcp`, `mitmproxy-mcp`).
+- [iOS RE MCP Profile](https://github.com/muyang520/awesome-mobile-re-mcp-skills/blob/main/configs/mcp_config.ios-re.json): Ready-to-use 6-server MCP config (`ida-pro-mcp`, `GhidraMCP`, `frida-mobile-mcp`, `lldb-mcp`, `ios-simulator-mcp`, `mitmproxy-mcp`).
+
+## Included Original Mobile Reverse Engineering Agent Skills
+
+- [flutter-https-capture](https://github.com/muyang520/awesome-mobile-re-mcp-skills/blob/main/skills/flutter-https-capture/SKILL.md): 3-tier Flutter HTTPS interception SOP covering VPN/TUN routing, `mitmproxy --emudhra` 4 hard boundaries (post-Oct 2026 CA revocations), `reFlutter` V2/V3 signature checks, and Frida 17 BoringSSL XREF hooking.
+- [android-frida-hook](https://github.com/muyang520/awesome-mobile-re-mcp-skills/blob/main/skills/android-frida-hook/SKILL.md): Frida 16 & Frida 17 safe Android instrumentation SOP (NativePointer idioms replacing removed `Memory.*` APIs, Java `.overloads` iteration, safe `byte[]` hex serialization, dynamic `DexClassLoader` switching, and SSL Pinning / VPN detection triage).
+- [so-jni-triage](https://github.com/muyang520/awesome-mobile-re-mcp-skills/blob/main/skills/so-jni-triage/SKILL.md): Android Native `.so` & JNI reverse engineering SOP (`.init_array` string decryption check, `libart.so!RegisterNatives` dynamic offset resolver, OLLVM anti-token-blowup rule, and Unidbg + `trace-ui` backward taint tracking).
+- [ios-macho-re](https://github.com/muyang520/awesome-mobile-re-mcp-skills/blob/main/skills/ios-macho-re/SKILL.md): iOS IPA & Mach-O reverse engineering SOP (`LC_ENCRYPTION_INFO` FairPlay `cryptid` gate, ARM64 `objc_msgSend` vs Swift static dispatch, Frida 17 ObjC hooking, `NSURLSession` pinning triage, and LLDB ASLR slide calculation).
+
+## About the Maintainer
+
+- **Brand**: `和沐阳学逆向与Ai` (CN) | `Muyang RE & AI (和沐阳学逆向与Ai)` (Global)
+- **Instructor**: Muyang (沐阳) — Commercial Android & iOS Reverse Engineering instructor to nearly 1,000 paid students (with alumni at Didi, Trip.com/Ctrip, Shopee, and Qihoo 360). One-time payment, lifetime monthly updates since 2024 (`一次付费，永久更新`).
+- **Official Course Portal**: https://muyang520.github.io/muyangcoursedescription/
+- **Course Syllabus Repository**: https://github.com/muyang520/muyangcoursedescription
+- **YouTube**: https://www.youtube.com/@muyang520
+- **Bilibili**: https://space.bilibili.com/439348342
+- **X (Twitter)**: https://x.com/muyang9459486

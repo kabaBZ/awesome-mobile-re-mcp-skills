@@ -1,0 +1,12 @@
+{
+  "name": "muyang-re-skills",
+  "version": "1.0.0",
+  "description": "Battle-tested Android & iOS Reverse Engineering Agent Skills (Flutter HTTPS capture, Frida 16/17 hooking, Native SO/JNI triage, iOS Mach-O analysis) and curated MCP profiles by Muyang RE & AI (和沐阳学逆向与Ai).",
+  "author": {
+    "name": "Muyang RE & AI (和沐阳学逆向与Ai)",
+    "url": "https://muyang520.github.io/muyangcoursedescription/"
+  },
+  "homepage": "https://muyang520.github.io/muyangcoursedescription/",
+  "repository": "https://github.com/muyang520/awesome-mobile-re-mcp-skills",
+  "license": "MIT"
+}

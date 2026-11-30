@@ -1,0 +1,42 @@
+{
+  "mcpServers": {
+    "jadx-mcp-server": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/PATH/TO/jadx_mcp_server",
+        "run",
+        "jadx_mcp.py"
+      ]
+    },
+    "ida-pro-mcp": {
+      "command": "uvx",
+      "args": [
+        "ida-pro-mcp"
+      ]
+    },
+    "frida": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "frida-mobile-mcp"
+      ],
+      "env": {
+        "FRIDA_DEVICE_ID": "YOUR_DEVICE_SERIAL_OR_EMULATOR"
+      }
+    },
+    "adb": {
+      "command": "adbmcp",
+      "args": [],
+      "env": {
+        "ADB_SERIAL": "YOUR_DEVICE_SERIAL_OR_EMULATOR"
+      }
+    },
+    "mitmproxy-mcp": {
+      "command": "uvx",
+      "args": [
+        "mitmproxy-mcp"
+      ]
+    }
+  }
+}

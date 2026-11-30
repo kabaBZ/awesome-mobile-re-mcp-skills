@@ -1,0 +1,49 @@
+{
+  "mcpServers": {
+    "ida-pro-mcp": {
+      "command": "uvx",
+      "args": [
+        "ida-pro-mcp"
+      ]
+    },
+    "ghidra": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/LaurieWired/GhidraMCP",
+        "ghidra-mcp",
+        "--ghidra-server",
+        "http://127.0.0.1:8080/"
+      ]
+    },
+    "frida": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "frida-mobile-mcp"
+      ],
+      "env": {
+        "FRIDA_DEVICE_ID": "usb"
+      }
+    },
+    "lldb-mcp": {
+      "command": "python3",
+      "args": [
+        "/PATH/TO/lldb-mcp/lldb_mcp.py"
+      ]
+    },
+    "ios-simulator": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "ios-simulator-mcp"
+      ]
+    },
+    "mitmproxy-mcp": {
+      "command": "uvx",
+      "args": [
+        "mitmproxy-mcp"
+      ]
+    }
+  }
+}
