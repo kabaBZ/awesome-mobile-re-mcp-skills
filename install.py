@@ -440,13 +440,38 @@ def safe_atomic_install_dir(src_dir, dst_dir, force=False, backup_root=None, dry
         shutil.copytree(src_dir, staging_target, ignore=ignore)
         if os.path.exists(dst_dir):
             ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-            bak_base = backup_root if backup_root else parent
+            # Default backups outside active skills/plugins discovery roots to prevent duplicate plugin IDs
+            bak_base = backup_root if backup_root else os.path.join(tempfile.gettempdir(), "mobile-re-skills-backups")
             os.makedirs(bak_base, exist_ok=True)
             bak_path = os.path.join(bak_base, f"{os.path.basename(dst_dir)}.backup-{ts}")
-            os.replace(dst_dir, bak_path)
-            print(f"  [BACKUP]    Saved previous version -> {bak_path}")
+            try:
+                os.replace(dst_dir, bak_path)
+                os.replace(staging_target, dst_dir)
+                print(f"  [BACKUP]    Saved previous version -> {bak_path}")
+                print(f"  [INSTALLED] {dst_dir}")
+                return True
+            except PermissionError:
+                # Windows IDE directory-watcher lock fallback: copy backup + per-file atomic os.replace
+                shutil.copytree(dst_dir, bak_path, ignore=ignore)
+                print(f"  [BACKUP]    Saved previous version -> {bak_path}")
+                dst_manifest = hash_directory(dst_dir)
+                for rel in src_manifest:
+                    s_file = os.path.join(staging_target, *rel.split("/"))
+                    d_file = os.path.join(dst_dir, *rel.split("/"))
+                    os.makedirs(os.path.dirname(d_file), exist_ok=True)
+                    os.replace(s_file, d_file)
+                for rel in dst_manifest:
+                    if rel not in src_manifest:
+                        stale = os.path.join(dst_dir, *rel.split("/"))
+                        if os.path.isfile(stale):
+                            os.remove(stale)
+                print(f"  [INSTALLED] {dst_dir} (in-place atomic file sync)")
+                return True
         os.replace(staging_target, dst_dir)
         print(f"  [INSTALLED] {dst_dir}")
+    except OSError as exc:
+        print(f"  [ERROR] Failed installing to {dst_dir}: {exc}", file=sys.stderr)
+        return False
     finally:
         if os.path.exists(staging_parent):
             shutil.rmtree(staging_parent, ignore_errors=True)
