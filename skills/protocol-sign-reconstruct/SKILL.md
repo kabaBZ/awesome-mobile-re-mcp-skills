@@ -16,6 +16,12 @@ Follow this **4-step Ground-Truth Test Vector Loop** strictly. **Never declare a
 
 ## Step 1: Multi-Packet Differential Triage (`mitmproxy-mcp` / `Burp MCP`)
 
+Run the bundled HTTP packet differ on 2–3 captured raw HTTP requests to automatically classify timestamps, UUID nonces, and 128/160/256-bit hex or Base64 block-aligned signatures:
+```bash
+python skills/protocol-sign-reconstruct/scripts/http_packet_differ.py req1.http req2.http req3.http
+```
+- **Bundled Helper**: [http_packet_differ.py](./scripts/http_packet_differ.py)
+
 Capture at least **3 controlled requests** to the same endpoint before opening a decompiler:
 1. **Request A & Request B (Identical action, 5 seconds apart)**:
    - Fields that stay constant -> static app key, device ID, SDK version.

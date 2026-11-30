@@ -10,6 +10,8 @@ description: >-
 
 LLMs frequently generate broken Frida scripts due to **Frida 17 breaking API changes**, uninspected Java method overloads, raw `byte[]` UTF-8 corruption, and premature hooks before `DexClassLoader` or `System.loadLibrary` runs. Follow every rule below when authoring or debugging Android Frida scripts.
 
+- **Bundled Frida 17 Swiss-Army Script**: [frida17_android_swiss_army.js](./scripts/frida17_android_swiss_army.js)
+
 ---
 
 ## Rule 1: Mandatory Frida 17 Compatibility Guardrails

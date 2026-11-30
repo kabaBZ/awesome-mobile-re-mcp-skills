@@ -1,206 +1,248 @@
 # Awesome Mobile Reverse Engineering MCP & Agent Skills
 
 <p align="center">
-  <strong>面向 Android / iOS 商业级应用逆向的精选 MCP 服务避坑榜、一键配置模板与原创实战 Agent Skills</strong>
+  <strong>面向商业级 Android / iOS 逆向的 50+ 精选 MCP 避坑矩阵、8 大全链路防幻觉 Agent Skills 与零依赖本地初筛工具箱</strong>
 </p>
 
 <p align="center">
   <a href="./README.md">简体中文</a> ·
   <a href="./README_EN.md">English</a> ·
-  <a href="./skills/">原创移动逆向 Skills (5)</a> ·
-  <a href="./configs/">一键 MCP 配置模板</a> ·
+  <a href="./skills/">8 大原创逆向 Skills</a> ·
+  <a href="./configs/">分场景 MCP 配置</a> ·
+  <a href="./install.py">一键安装与 Doctor 自检</a> ·
   <a href="./CONTRIBUTING.md">贡献指南</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml"><img src="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml/badge.svg" alt="Validate Skills & Configs" /></a>
-  <img src="https://img.shields.io/badge/Awesome-Mobile%20RE%20%C3%97%20AI-2563EB?style=flat-square" alt="Awesome Mobile RE x AI" />
-  <img src="https://img.shields.io/badge/Agent%20Skills-Claude%20Code%20%7C%20Cursor%20%7C%20Antigravity-10B981?style=flat-square" alt="Agent Skills" />
+  <img src="https://img.shields.io/badge/Version-v2.0-2563EB?style=flat-square" alt="v2.0" />
+  <img src="https://img.shields.io/badge/MCP%20Verified-50%2B%20Repos-0F172A?style=flat-square" alt="50+ Verified MCPs" />
+  <img src="https://img.shields.io/badge/Agent%20Skills-8%20Domain%20SOPs%20%2B%20CLIs-10B981?style=flat-square" alt="8 Skills + CLIs" />
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/stargazers"><img src="https://img.shields.io/github/stars/muyang520/awesome-mobile-re-mcp-skills?style=flat-square&color=F59E0B" alt="GitHub Stars" /></a>
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square" alt="PRs Welcome" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <p align="center">
-  <img src="./assets/architecture.jpg" width="860" alt="Awesome Mobile RE & AI Skills Architecture" />
+  <img src="./assets/architecture.jpg" width="880" alt="Awesome Mobile RE & AI Skills v2.0 Architecture" />
 </p>
 
 ---
 
 ## 为什么做这个仓库？
 
-目前 GitHub 上的逆向 MCP 汇总大多偏向桌面端 ELF/PE 或 CTF 题目，且只罗列链接、不讲实战兼容坑。而在真实的 **Android / iOS 应用安全审计与逆向分析**（抓包对抗、DEX/IPA 脱壳、JNI 动态注册、OLLVM 混淆、Frida 17 断代升级、接口签名还原）中，直接裸连大模型极易遇到**四大痛点**：
+市面上大多数逆向 MCP 清单只罗列桌面端 ELF/PE 或 CTF 工具链接。而在真实的 **Android / iOS 商业级应用安全审计**（企业加固壳、Flutter/IL2CPP/Hermes 跨端框架、JNI 动态注册、OLLVM 控制流平坦化、Frida 17 断代升级、内联 `svc` 反调试、接口 `sign` 算法还原）中，裸连大模型必踩 **四大深坑**：
 
-1. **Frida 17 API 幻觉严重**：大模型默认输出已废弃的 Frida 15/16 `Memory.readUtf8String()`，在 Frida 17 下直接崩溃；
-2. **OLLVM 瞬间烧穿 Token**：遇到控制流平坦化或大体积 APK，Agent 反复反编译几千行 `switch-case` 状态机，耗尽上下文依然还原不出算法；
-3. **缺乏前置判壳意识**：iOS 没检查 FairPlay `cryptid`、安卓没看 `.init_array` 字符串加密就直接静态分析，输出全无效结论；
-4. **协议还原缺乏真值对账**：AI 凭猜想写出看似合理的 AES/HMAC Python 脚本，但因字节序、大小写或 Padding 细节差异，算出的 `sign` 与真实抓包完全对不上。
+1. **Frida 17 断代 API 幻觉**：模型默认输出 Frida 15/16 已移除的 `Memory.readUtf8String()`，在 Frida 17 下直接崩溃；
+2. **OLLVM 与多 DEX 瞬间烧穿上下文**：不对目标做前置判壳与切片，Agent 连续拉取几千行 `while-switch` 平坦化伪代码，烧光额度仍输出错误逻辑；
+3. **跨端与加密盲区**：未校验 iOS FairPlay `cryptid`、安卓 `.init_array` 字符串加密、Unity `global-metadata.dat` 魔数或 Hermes `.hbc` 字节码就直接静态反编译；
+4. **签名还原无真值对账**：AI 凭猜想生成 Python AES/HMAC 脚本，因 Hex 大小写、JSON 紧凑序列化或有符号 `byte` 细节差异，算出的结果与真实抓包完全不一致。
 
-本仓库结合一线移动端逆向实战持续维护，提供**「5 个开箱即用的原创移动逆向 `SKILL.md` + 30+ 经存活校验的逆向 MCP 避坑清单 + 按场景拆分的一键 `mcp_config` 模板」**。
+为此，本仓库提供一套真正工程闭环的 **「8 大移动端逆向 `SKILL.md` + 8 个零依赖本地初筛 Python/Frida 脚本 + `install.py --doctor` 环境诊断 + 50+ 在线核验逆向 MCP 避坑矩阵」**。
+
+---
+
+## AI × 移动逆向实战决策全流程
+
+```mermaid
+flowchart LR
+    A["输入目标 APK / IPA / SO"] --> B["Step 0: 零依赖初筛 CLI (0.2s)"]
+    B --> C{"查壳 / cryptid / 框架指纹"}
+    C -->|"加固壳 / cryptid=1"| D["android-dex-unpacking / ios-macho-re (先内存脱壳)"]
+    C -->|"Flutter / IL2CPP / Hermes"| E["flutter-https-capture / il2cpp-hermes-miniapp"]
+    C -->|"常规 DEX + Native SO"| F["挂载对应场景 MCP (<= 5 个)"]
+    D --> F
+    E --> F
+    F --> G{"目标函数是否强 OLLVM / 反调试?"}
+    G -->|"闪退 / 反 Frida"| H["anti-analysis-bypass (定位线程与 svc)"]
+    G -->|"强平坦化状态机"| I["so-jni-triage (Unidbg + trace-ui 逆向污点)"]
+    G -->|"常规混淆逻辑"| J["android-frida-hook (抓真实入参出参向量)"]
+    H --> J
+    I --> K["protocol-sign-reconstruct (Python assert 1:1 真值对账)"]
+    J --> K
+```
 
 ---
 
 ## 目录
 
-- [一、内置原创移动逆向 Agent Skills（5 大实战闭环）](#一内置原创移动逆向-agent-skills5-大实战闭环)
-- [二、一键安装指南（Windows / macOS / Linux 全平台）](#二一键安装指南windows--macos--linux-全平台)
-- [三、开箱即用实战 Prompt 模板（MCP + Skill 联动示例）](#三开箱即用实战-prompt-模板mcp--skill-联动示例)
-- [四、逆向工程 MCP Server 精选与实测避坑榜](#四逆向工程-mcp-server-精选与实测避坑榜)
-  - [4.1 静态反编译与二进制分析（IDA / Ghidra / JADX / radare2 / Binja / angr）](#41-静态反编译与二进制分析)
-  - [4.2 动态 Hook、模拟执行与指令 Trace（Frida / Unidbg / 逆向污点追踪）](#42-动态-hook模拟执行与指令-trace)
-  - [4.3 原生调试器与真机/模拟器桥接（LLDB / x64dbg / ADB / iOS）](#43-原生调试器与真机模拟器桥接)
-  - [4.4 抓包拦截与移动安全扫描（mitmproxy / Burp Suite / MobSF / Apktool）](#44-抓包拦截与移动安全扫描)
-  - [4.5 综合 AI 逆向工作流与社区索引](#45-综合-ai-逆向工作流与社区索引)
-- [五、按场景拆分的一键 MCP 配置模板（`configs/`）](#五按场景拆分的一键-mcp-配置模板configs)
+- [一、内置 8 大原创移动逆向 Agent Skills 与配套脚本](#一内置-8-大原创移动逆向-agent-skills-与配套脚本)
+- [二、一键安装与 `--doctor` 环境自检（Windows / macOS / Linux）](#二一键安装与---doctor-环境自检windows--macos--linux)
+- [三、开箱即用实战 Prompt 模板（MCP + Skill + 脚本联动）](#三开箱即用实战-prompt-模板mcp--skill--脚本联动)
+- [四、50+ 逆向工程 MCP Server 精选与实测避坑矩阵](#四50-逆向工程-mcp-server-精选与实测避坑矩阵)
+  - [4.1 静态反编译与多语言字节码分析](#41-静态反编译与多语言字节码分析)
+  - [4.2 动态 Hook、模拟执行与指令级逆向污点追踪](#42-动态-hook模拟执行与指令级逆向污点追踪)
+  - [4.3 原生调试器与真机/模拟器控制桥](#43-原生调试器与真机模拟器桥接)
+  - [4.4 抓包拦截、私有协议分析与密码学确定性运算](#44-抓包拦截私有协议分析与密码学确定性运算)
+  - [4.5 解包重打包、固件提取与移动安全初筛](#45-解包重打包固件提取与移动安全初筛)
+  - [4.6 综合 AI 逆向编排器与社区参考库](#46-综合-ai-逆向编排器与社区参考库)
+- [五、按场景拆分的 4 套一键 MCP 配置模板（`configs/`）](#五按场景拆分的-4-套一键-mcp-配置模板configs)
 - [六、实战总结：AI + MCP 辅助逆向的 5 大铁律](#六实战总结ai--mcp-辅助逆向的-5-大铁律)
 - [七、维护者与交流渠道](#七维护者与交流渠道)
 - [八、合规与免责声明](#八合规与免责声明)
 
 ---
 
-## 一、内置原创移动逆向 Agent Skills（5 大实战闭环）
+## 一、内置 8 大原创移动逆向 Agent Skills 与配套脚本
 
-本仓库 [`./skills/`](./skills/) 目录内置了 **5 个覆盖「抓包 → 动态 Hook → Native SO 破混淆 → iOS 脱壳分析 → 签名算法 1:1 复现」全链路的实战 SOP Skill**（零外部依赖，按需加载平时不占上下文 Token）：
+所有 Skill 均遵循标准渐进式披露（Progressive Disclosure，未触发时零 Token 开销），且配套脚本 **100% 基于 Python 3 标准库与 Frida 17 标准语法（零第三方 pip 依赖，已通过自动化单元测试与 `node --check` 语法校验）**：
 
-| Skill 名称 | 路径 | 解决的核心痛点与实战能力 |
-| :--- | :--- | :--- |
-| **`flutter-https-capture`** | [`skills/flutter-https-capture/SKILL.md`](./skills/flutter-https-capture/SKILL.md) | **Flutter 抓包分层诊断流**：强制先排查三层 VPN/TUN 透明路由与 QUIC 阻断，完整内置 `mitmproxy --emudhra` 四大失效边界（含 2026.10 Google CA 吊销检查点）、`reFlutter` 重打包签名校验排错，以及 `libflutter.so` BoringSSL 字符串交叉引用动态定位脚本。 |
-| **`android-frida-hook`** | [`skills/android-frida-hook/SKILL.md`](./skills/android-frida-hook/SKILL.md) | **Frida 16/17 兼容安卓 Hook 规范**：彻底根治 AI 乱写已移除的 `Memory.*` API；内置混淆重载（`.overloads`）自动遍历、`byte[]` 安全 Hex 序列化、动态 `DexClassLoader` 切换，以及 VPN/代理检测与 SSL Pinning 三层排查流。 |
-| **`so-jni-triage`** | [`skills/so-jni-triage/SKILL.md`](./skills/so-jni-triage/SKILL.md) | **安卓 Native SO 与 JNI 逆向 SOP**：先查 `.init_array` 字符串解密与 SO 壳特征；提供免扣代码的 `libart.so!RegisterNatives` 动态偏移计算脚本（秒出 `module + offset`）；定死 **OLLVM 防爆 Token 规则**，引导切换 Unidbg + `trace-ui` 逆向污点追踪。 |
-| **`ios-macho-re`** | [`skills/ios-macho-re/SKILL.md`](./skills/ios-macho-re/SKILL.md) | **iOS IPA 与 Mach-O 逆向工作流**：强制前置校验 FairPlay `cryptid` 脱壳状态；区分 ObjC `objc_msgSend`（ARM64 `x0/x1` 寄存器约定）与 Swift 静态派发；提供 Frida 17 安全 ObjC 追踪器、`NSURLSession` 证书绑定定位与 LLDB ASLR Slide 断点换算公式。 |
-| **`protocol-sign-reconstruct`** | [`skills/protocol-sign-reconstruct/SKILL.md`](./skills/protocol-sign-reconstruct/SKILL.md) | **移动端接口签名还原与真值对账 SOP**：通过三次差分抓包锁定动态字段，自顶向下从拦截器定位加密入口；强制要求先抓取一组 Frida 实测输入输出向量（Test Vector），通过 Python `assert actual == expected` 完成字节级 1:1 对账（内置 Hex 大小写、JSON 紧凑序列化、有符号 `byte` 等 6 大排错点）。 |
+| # | Skill 名称 | 配套可执行脚本（`scripts/`） | 解决的核心痛点与工程能力 |
+| :---: | :--- | :--- | :--- |
+| **01** | **[`android-dex-unpacking`](./skills/android-dex-unpacking/SKILL.md)** | [`apk_packer_detector.py`](./skills/android-dex-unpacking/scripts/apk_packer_detector.py) | **0.2 秒 APK 查壳、签名块解析与脱壳分流**：二进制级解析 `APK Sig Block 42`（精准识别 V1/V2/V3/V3.1 签名），内置 18+ 商业加固壳与跨端框架指纹，按四代壳机制（整体落地、抹头、指令抽取 `nop`、`dex2c`/VMP）给出脱壳路径。 |
+| **02** | **[`flutter-https-capture`](./skills/flutter-https-capture/SKILL.md)** | [`frida17_flutter_boringssl_bypass.js`](./skills/flutter-https-capture/scripts/frida17_flutter_boringssl_bypass.js) | **Flutter 抓包三层诊断流**：强制前置排查 VPN/TUN 透明路由与 UDP `:443` QUIC 阻断；完整内置 `mitmproxy --emudhra` 四大硬边界（含 2026.10 系统 CA 吊销检查）、`reFlutter` 签名排错与 BoringSSL 延迟加载 Hook 脚本。 |
+| **03** | **[`android-frida-hook`](./skills/android-frida-hook/SKILL.md)** | [`frida17_android_swiss_army.js`](./skills/android-frida-hook/scripts/frida17_android_swiss_army.js) | **Frida 16/17 兼容安卓 Hook 规范**：彻底拦截已废弃的 `Memory.*` 崩溃调用；自动遍历混淆重载（`.overloads`）、安全 Hex 序列化 `byte[]` 密文、多 `DexClassLoader` 自动回退切换，以及 VPN/代理检测绕过模板。 |
+| **04** | **[`so-jni-triage`](./skills/so-jni-triage/SKILL.md)** | [`elf_so_triage.py`](./skills/so-jni-triage/scripts/elf_so_triage.py)<br>[`frida17_jni_and_init_tracer.js`](./skills/so-jni-triage/scripts/frida17_jni_and_init_tracer.js) | **安卓 Native SO 与 OLLVM 破局**：纯 Python 直接从 `PT_DYNAMIC` 解析被抹节表的加壳 SO（提取 `.init_array` 构造器、`JNI_OnLoad` 与 AES/SM4/SHA256/ChaCha20/TEA 常量）；2 秒打印 `RegisterNatives` 静态偏移；遇到平坦化立即引导切换 `Unidbg + trace-ui` 逆向污点追踪。 |
+| **05** | **[`ios-macho-re`](./skills/ios-macho-re/SKILL.md)** | [`macho_ipa_triage.py`](./skills/ios-macho-re/scripts/macho_ipa_triage.py) | **跨平台 iOS IPA 脱壳校验与 Mach-O 分析**：无需 macOS `otool`，在 Windows/Linux 下直接解析 IPA 二进制 `Info.plist` 与 `LC_ENCRYPTION_INFO_64`（`cryptid` 0/1 门禁），区分 ObjC `objc_msgSend` 与 Swift 静态派发，附 LLDB ASLR Slide 断点公式。 |
+| **06** | **[`anti-analysis-bypass`](./skills/anti-analysis-bypass/SKILL.md)** | [`frida17_anti_detect_probe.js`](./skills/anti-analysis-bypass/scripts/frida17_anti_detect_probe.js) | **反调试、反 Frida 与环境风控无损探针**：3 秒定位退前拉起的监控线程（`pthread_create` `mod!offset`）、敏感文件扫描（`/proc/self/maps`）及内联 `svc #0` / `svc #0x80` 系统调用字节码特征，客观划清软件检测与硬件 TEE Key Attestation 的真实边界。 |
+| **07** | **[`il2cpp-hermes-miniapp`](./skills/il2cpp-hermes-miniapp/SKILL.md)** | 联动 `apk_packer_detector.py` | **三大非原生跨端引擎逆向**：覆盖 **Unity IL2CPP**（`global-metadata.dat` `AF 1B B1 FA` 加密校验、`Il2CppDumper` 与 `frida-il2cpp-bridge`）、**React Native Hermes**（`.hbc` 字节码魔数识别与反编译）及小程序/UniApp 解包流。 |
+| **08** | **[`protocol-sign-reconstruct`](./skills/protocol-sign-reconstruct/SKILL.md)** | [`http_packet_differ.py`](./skills/protocol-sign-reconstruct/scripts/http_packet_differ.py) | **HTTP 接口签名差分与 1:1 真值对账还原**：自动对比多组抓包请求，按位长与熵特征分类时间戳、UUID、MD5/SHA256/AES 字段；强制用 Frida 实测向量通过 Python `assert actual == expected` 做字节级校验收尾。 |
 
 ---
 
-## 二、一键安装指南（Windows / macOS / Linux 全平台）
+## 二、一键安装与 `--doctor` 环境自检（Windows / macOS / Linux）
 
-### 1. Windows PowerShell（国内逆向主力环境）
-```powershell
-git clone https://github.com/muyang520/awesome-mobile-re-mcp-skills.git
+本仓库根目录内置了零依赖跨平台脚本 [`install.py`](./install.py)，同时支持 **环境自检** 与 **多客户端一键分发**：
 
-# 安装到 Google Antigravity（全局插件模式，支持面板一键启停）
-Copy-Item -Recurse -Force .\awesome-mobile-re-mcp-skills "$HOME\.gemini\config\plugins\awesome-mobile-re-mcp-skills"
-
-# 安装到 Claude Code
-New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse -Force .\awesome-mobile-re-mcp-skills\skills\* "$HOME\.claude\skills\"
-
-# 安装到当前逆向项目工作区（适配 Cursor / Windsurf / Codex / Antigravity）
-New-Item -ItemType Directory -Force .\.agents\skills | Out-Null
-Copy-Item -Recurse -Force .\awesome-mobile-re-mcp-skills\skills\* .\.agents\skills\
-```
-
-### 2. macOS / Linux（iOS 逆向与类 Unix 环境）
 ```bash
 git clone https://github.com/muyang520/awesome-mobile-re-mcp-skills.git
+cd awesome-mobile-re-mcp-skills
 
-# Google Antigravity 全局插件安装
-cp -r awesome-mobile-re-mcp-skills ~/.gemini/config/plugins/awesome-mobile-re-mcp-skills
+# 1. 一键诊断本机逆向与 MCP 工具链就绪状态（Python / uv / npx / adb / frida / jadx / mitmproxy / r2）
+python install.py --doctor
 
-# Claude Code 全局 Skills 安装
-mkdir -p ~/.claude/skills && cp -r awesome-mobile-re-mcp-skills/skills/* ~/.claude/skills/
-
-# 当前项目工作区安装（Cursor / Windsurf / Codex / Gemini CLI）
-mkdir -p .agents/skills && cp -r awesome-mobile-re-mcp-skills/skills/* .agents/skills/
+# 2. 按你的主力 AI 客户端一键安装全部 8 个 Skills（含配套 scripts/）
+python install.py --target antigravity                 # 安装为 Google Antigravity 全局插件
+python install.py --target claude                      # 安装到 Claude Code (~/.claude/skills/)
+python install.py --target workspace --dir /path/proj  # 安装到指定项目 (.agents/skills/，适配 Cursor / Windsurf / Codex)
+python install.py --target all                         # 同时安装到 Antigravity 与 Claude Code
 ```
 
----
+<details>
+<summary>展开查看纯手动复制命令（Windows PowerShell / macOS / Linux）</summary>
 
-## 三、开箱即用实战 Prompt 模板（MCP + Skill 联动示例）
+**Windows PowerShell：**
+```powershell
+Copy-Item -Recurse -Force .\awesome-mobile-re-mcp-skills "$HOME\.gemini\config\plugins\awesome-mobile-re-mcp-skills"
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse -Force .\awesome-mobile-re-mcp-skills\skills\* "$HOME\.claude\skills\"
+```
 
-装好 Skills 并按需启用 `configs/` 下的 MCP 后，可以直接复制以下指令开启高效人机协作：
-
-- **场景 1：定位并 1:1 还原安卓混淆签名参数（联动 `mitmproxy-mcp` + `jadx-ai-mcp` + `frida`）**
-  > `请结合 protocol-sign-reconstruct 与 android-frida-hook 规范：先对比 mitmproxy 最近 3 条 /api/v1/feed 请求的 Header 差异定位签名字段，在 JADX 中反查该 Header 的拦截器生成位置，生成兼容 Frida 17 的重载 Hook 脚本抓取一组真实明文与密钥向量，最后编写独立 Python 脚本并通过实测真值 assert 校验。`
-
-- **场景 2：秒破 SO 动态注册与重度 OLLVM 混淆（联动 `ida-pro-mcp` + `frida` + `trace-ui`）**
-  > `请按 so-jni-triage 流程分析 libencrypt.so：先检查 .init_array 是否存在字符串解密构造函数，生成 libart.so RegisterNatives Hook 脚本定位 nativeSign 对应的静态偏移；若 IDA 反编译发现 OLLVM 平坦化状态机，请停止拉取长伪代码，直接基于 trace-ui 的执行流从返回密文做逆向污点分析。`
-
-- **场景 3：排查 Flutter 应用挂代理抓不到包**
-  > `目标是一款 Android 14 上的商业 Flutter 应用，配好系统 Wi-Fi 代理且安装了用户证书后抓包工具完全无流量。请按 flutter-https-capture 分层诊断流给出最快抓包方案与对应脚本。`
-
----
-
-## 四、逆向工程 MCP Server 精选与实测避坑榜
-
-> 以下所有仓库均已核验 GitHub 在线状态与启动方式。标注 **★ 移动端主力** 的项目非常适合日常 Android / iOS 逆向搭配使用。
-
-### 4.1 静态反编译与二进制分析
-
-| 项目仓库 | 对接引擎 | 适用场景 | 实战避坑提醒（必看） | 推荐度 |
-| :--- | :--- | :--- | :--- | :---: |
-| **[mrexodia/ida-pro-mcp](https://github.com/mrexodia/ida-pro-mcp)** | IDA Pro (8.3 / 9.x) | ★ 移动端主力：安卓 `.so` / iOS `Mach-O` 伪代码读取、重命名变量、交叉引用与 IDAPython 执行 | 需确保 IDA 使用的 Python 环境与运行 `ida-pro-mcp --install` 的环境一致；碰到 OLLVM 大函数切勿让 AI 无限调反编译，先用 Frida 测清入参出参。 | ⭐⭐⭐⭐⭐ |
-| **[zinja-coder/jadx-ai-mcp](https://github.com/zinja-coder/jadx-ai-mcp)** | JADX-GUI | ★ 移动端主力：Android APK Java/Smali 实时搜索、类交叉引用追踪、Manifest 审计 | 需同时在 JADX-GUI 装 `.jar` 插件并用 `uv` 启动 `jadx_mcp.py`；超大型商业包（多 DEX）建议先在 JADX 里搜特征字符串缩小范围再让 AI 跟调用链。 | ⭐⭐⭐⭐⭐ |
-| **[LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP)** | Ghidra | 免费开源跨平台反编译（支持 ARM64 ELF / Mach-O / PE），带 HTTP 桥接与 `uvx` 免克隆启动 | 大体积 `libflutter.so` 或 Unity `libil2cpp.so` 首次 Auto-Analysis 极慢，务必等 Ghidra 右下角分析进度走完再让 MCP 查询，否则交叉引用全是空的。 | ⭐⭐⭐⭐⭐ |
-| **[bethington/ghidra-mcp](https://github.com/bethington/ghidra-mcp)** | Ghidra | 社区活跃增强分支，提供更细粒度的结构体、数据类型与符号修改工具 | 注意默认端口（如 `8080`）容易与本地 Web 服务或 Burp 冲突，启动前检查端口占用。 | ⭐⭐⭐⭐ |
-| **[radareorg/radare2-mcp](https://github.com/radareorg/radare2-mcp)** | radare2 (`r2mcp`) | 官方原生 C 实现，通过 `r2pm -Uci r2mcp` 一键装，极速查看 ELF/Mach-O 节表、导入导出与轻量反汇编 | 无需开厚重 GUI，极适合做**静态初筛**（查 `cryptid`、查 `.init_array`、搜十六进制常量）。 | ⭐⭐⭐⭐⭐ |
-| **[fosdickio/binary_ninja_mcp](https://github.com/fosdickio/binary_ninja_mcp)** | Binary Ninja | 利用 Binja 强大的中级中间语言（MLIL/HLIL）辅助去除混淆与分析控制流 | 另有社区增强实现 **[MCPPhalanx/binaryninja-mcp](https://github.com/MCPPhalanx/binaryninja-mcp)** 与 **[symgraph/BinAssistMCP](https://github.com/symgraph/BinAssistMCP)** 可按需对比。 | ⭐⭐⭐⭐ |
-| **[sandbornm/angr_mcp](https://github.com/sandbornm/angr_mcp)** | angr | 符号执行、CFG 控制流图还原与分支约束求解 | 适合独立校验函数、CTF 或小型白盒逻辑；直接对整个商业安全 SDK 跑符号执行会导致路径爆炸（State Explosion）。 | ⭐⭐⭐⭐ |
+**macOS / Linux：**
+```bash
+cp -r awesome-mobile-re-mcp-skills ~/.gemini/config/plugins/awesome-mobile-re-mcp-skills
+mkdir -p ~/.claude/skills && cp -r awesome-mobile-re-mcp-skills/skills/* ~/.claude/skills/
+```
+</details>
 
 ---
 
-### 4.2 动态 Hook、模拟执行与指令 Trace
+## 三、开箱即用实战 Prompt 模板（MCP + Skill + 脚本联动）
 
-| 项目仓库 | 核心引擎 | 适用场景 | 实战避坑提醒（必看） | 推荐度 |
-| :--- | :--- | :--- | :--- | :---: |
-| **[monkeywave/frida-mobile-mcp](https://github.com/monkeywave/frida-mobile-mcp)** | Frida 17.x (`npx`) | ★ 移动端主力：原生面向 Android / iOS 的 Frida MCP，内置 `doctor` 环境自检、进程接管、Java/ObjC/Native Hook 与 Gadget 配置生成 | 手机端 `frida-server` 大版本必须与宿主机对齐（如 `17.x` 对 `17.x`）；强风控 App 优先用魔改 `hluda-server` 并改默认 `27042` 端口。 | ⭐⭐⭐⭐⭐ |
-| **[dnakov/frida-mcp](https://github.com/dnakov/frida-mcp)** | Frida (`stdio`) | 轻量精简版 Frida MCP，工具数量克制，省上下文 Token | 另有 **[majimboo/rexd-frida-mcp](https://github.com/majimboo/rexd-frida-mcp)** 与单二进制 Go 实现 **[crissyfield/super-trouper](https://github.com/crissyfield/super-trouper)** 可选。 | ⭐⭐⭐⭐ |
-| **[zhkl0228/unidbg](https://github.com/zhkl0228/unidbg)** | Unidbg (ARM32/64) | ★ 安卓/iOS 算法还原神器：脱离真机直接模拟执行 `.so` 与 Mach-O，无视大部分 `ptrace`/`/proc` 反调试 | 核心痛点在于**补环境（JNI / 系统调用 / 文件访问）**；建议先用真机 Frida 抓一组真实入参与环境变量喂给 AI 辅助补齐 `AbstractJni`。 | ⭐⭐⭐⭐⭐ |
-| **[imj01y/trace-ui](https://github.com/imj01y/trace-ui)** | Unidbg / GumTrace MCP | ★ OLLVM 破局利器：高性能 ARM64 执行流可视化，**自带 MCP Server**，支持让 AI 直接对百万行指令 Trace 做**逆向污点追踪**和标准加密特征识别 | 硬刚大厂 SO 签名算法时的降维打击组合：`Unidbg 跑出 Trace -> trace-ui 挂载 MCP -> 从最终密文反向追踪寄存器写入源头`。 | ⭐⭐⭐⭐⭐ |
-| **[misslng/WebTraceView](https://github.com/misslng/WebTraceView)** | Unidbg Trace MCP | 基于 Web 的 Unidbg 指令级 Trace 分析器，内置 MCP 接口支持对话式内存检索与内存读写断点排查 | Trace 日志动辄数百 MB～数 GB，务必通过内置查询工具按地址/内存区间切片检索，切勿把原始 `.trace` 文本直接读进大模型。 | ⭐⭐⭐⭐⭐ |
+- **场景 1：拿到陌生商业 APK 后的全自动首轮体检**
+  > `请先调用 android-dex-unpacking 里的 apk_packer_detector.py --json 扫描 target.apk，若未加壳则对 lib/arm64-v8a/ 下的核心业务 SO 运行 elf_so_triage.py --json，汇总签名机制、跨端框架、.init_array 数量与加密常量后给出下一步最优逆向路线。`
+
+- **场景 2：定位并 1:1 复现混淆签名参数（联动 `mitmproxy-mcp` + `jadx-ai-mcp` + `frida`）**
+  > `请结合 protocol-sign-reconstruct 与 android-frida-hook 规范：先对比 mitmproxy 最近 3 条接口请求隔离动态签名字段，在 JADX 中反查拦截器注入位置，用 Frida 17 安全重载脚本抓一组真实明文与密钥向量，最后编写独立 Python 脚本并通过实测真值 assert 校验。`
+
+- **场景 3：秒破 SO 动态注册与重度 OLLVM 混淆（联动 `ida-pro-mcp` + `frida` + `trace-ui`）**
+  > `请按 so-jni-triage 流程分析 libencrypt.so：运行 frida17_jni_and_init_tracer.js 获取目标 JNI 方法在 IDA 中的静态偏移；若反编译发现强 OLLVM 平坦化分发器，立即停止拉取伪代码，改用 Unidbg 配合 trace-ui MCP 从输出密文做逆向污点追踪。`
+
+- **场景 4：Frida 附加即闪退的无损排障**
+  > `目标 App 使用 frida spawn 启动后 2 秒内直接退出。请按 anti-analysis-bypass 流程先注入 frida17_anti_detect_probe.js 定位是哪个 SO 偏移拉起了监控线程或扫描了 /proc/self/maps，再检查是否存在内联 svc #0 系统调用。`
+
+---
+
+## 四、50+ 逆向工程 MCP Server 精选与实测避坑矩阵
+
+> 全部 **52 个外部 GitHub 仓库**均已通过自动化脚本完成 `HTTP 200` 在线校验。新增 **传输方式** 与 **Token 开销** 评估列，助你精准控制上下文成本。
+
+### 4.1 静态反编译与多语言字节码分析
+
+| 项目仓库 | 对接引擎 | 传输 / Token 开销 | 适用场景与实战避坑提醒 | 推荐度 |
+| :--- | :--- | :---: | :--- | :---: |
+| **[mrexodia/ida-pro-mcp](https://github.com/mrexodia/ida-pro-mcp)** | IDA Pro (8.3 / 9.x) | `stdio/SSE` · 低 | **★ 移动端主力**：`.so` / `Mach-O` 伪代码、交叉引用、结构体标注与 IDAPython 执行。需对齐 IDA 内置 Python 与 `ida-pro-mcp --install` 环境。 | ⭐⭐⭐⭐⭐ |
+| **[zinja-coder/jadx-ai-mcp](https://github.com/zinja-coder/jadx-ai-mcp)** | JADX-GUI | `stdio` · 中 | **★ 安卓主力**：APK Java/Smali 实时检索与调用链追踪。需在 JADX 装 `.jar` 插件并用 `uv` 启动；超大包先搜特征串缩小范围。 | ⭐⭐⭐⭐⭐ |
+| **[dawnslab/jebmcp](https://github.com/dawnslab/jebmcp)** | JEB Pro | `stdio` · 低 | **★ 强混淆 DEX 利器**：JEB 对抗重度控制流混淆与异常表假指令往往优于 JADX。同赛道另有 **[xihan123/jebmcp](https://github.com/xihan123/jebmcp)** 与 **[dPhoeniixx/dJEB_mcp_server](https://github.com/dPhoeniixx/dJEB_mcp_server)**。 | ⭐⭐⭐⭐⭐ |
+| **[LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP)** | Ghidra | `stdio/HTTP` · 中 | 免费跨平台反编译（支持 `uvx` 免克隆启动）。分析大体积 `libflutter.so` 务必等右下角后台分析跑完再查交叉引用。增强分支见 **[bethington/ghidra-mcp](https://github.com/bethington/ghidra-mcp)**。 | ⭐⭐⭐⭐⭐ |
+| **[radareorg/radare2-mcp](https://github.com/radareorg/radare2-mcp)** | radare2 (`r2mcp`) | `stdio` · 极低 | 官方原生 C 实现（`r2pm -Uci r2mcp`），免开重型 GUI 极速搜 `svc #0` 机器码（`/x 010000d4`）、节表与导入导出表。 | ⭐⭐⭐⭐⭐ |
+| **[rizinorg/rizin-mcp](https://github.com/rizinorg/rizin-mcp)** | Rizin / RzGhidra | `stdio` · 低 | 官方 Rust 高性能实现；若需直接联动 Mandiant **`capa`** 识别二进制攻击/加密行为规则，推荐搭配 **[kd992102/rizin-mcp](https://github.com/kd992102/rizin-mcp)**。 | ⭐⭐⭐⭐ |
+| **[fosdickio/binary_ninja_mcp](https://github.com/fosdickio/binary_ninja_mcp)** | Binary Ninja | `stdio/HTTP` · 中 | 利用 MLIL/HLIL 中间表示做脚本化反混淆。备选：**[MCPPhalanx/binaryninja-mcp](https://github.com/MCPPhalanx/binaryninja-mcp)**、**[symgraph/BinAssistMCP](https://github.com/symgraph/BinAssistMCP)**。 | ⭐⭐⭐⭐ |
+| **[ZeraTS/dnSpy-MCP](https://github.com/ZeraTS/dnSpy-MCP)** | dnSpyEx / .NET | `stdio` · 低 | **★ Unity / Xamarin 必备**：解析 `Il2CppDumper` 生成的 `DummyDll` 或 Mono 程序集；跨平台 `ilspycmd` 方案见 **[Borealin/ilspy-mcp-server](https://github.com/Borealin/ilspy-mcp-server)**。 | ⭐⭐⭐⭐ |
+| **[sandbornm/angr_mcp](https://github.com/sandbornm/angr_mcp)** | angr | `stdio` · 中 | 独立校验分支的符号执行与约束求解；切勿直接对完整商业安全 SDK 全量跑，防止路径爆炸。 | ⭐⭐⭐⭐ |
+
+---
+
+### 4.2 动态 Hook、模拟执行与指令级逆向污点追踪
+
+| 项目仓库 | 核心引擎 | 传输 / Token 开销 | 适用场景与实战避坑提醒 | 推荐度 |
+| :--- | :--- | :---: | :--- | :---: |
+| **[monkeywave/frida-mobile-mcp](https://github.com/monkeywave/frida-mobile-mcp)** | Frida 17.x (`npx`) | `stdio` · 中 | **★ 移动端主力**：原生面向 Android / iOS，自带 `doctor` 环境自检、进程接管与 Gadget 配置生成。测试机 `frida-server` 必须对齐宿主机 `17.x` 大版本。 | ⭐⭐⭐⭐⭐ |
+| **[dnakov/frida-mcp](https://github.com/dnakov/frida-mcp)** | Frida | `stdio` · 极低 | 工具精简、极省上下文 Token。备选：**[majimboo/rexd-frida-mcp](https://github.com/majimboo/rexd-frida-mcp)** 与 Go 单文件版 **[crissyfield/super-trouper](https://github.com/crissyfield/super-trouper)**。 | ⭐⭐⭐⭐ |
+| **[zhkl0228/unidbg](https://github.com/zhkl0228/unidbg)** | Unidbg (ARM32/64) | 本地框架 / `SSE` | **★ 算法还原基石**：在 PC 上离线模拟执行安卓 `.so` 与 iOS `Mach-O`，天然免疫绝大部分真机反调试；用真机 Frida 抓真实环境值喂给 AI 补 `AbstractJni` 最快。 | ⭐⭐⭐⭐⭐ |
+| **[imj01y/trace-ui](https://github.com/imj01y/trace-ui)** | Unidbg / GumTrace MCP | `stdio/HTTP` · 低 | **★ OLLVM 降维打击**：高性能 ARM64 指令 Trace 可视化，**内置 MCP Server** 支持对百万行指令流做**逆向污点追踪**与密码学特征识别。 | ⭐⭐⭐⭐⭐ |
+| **[misslng/WebTraceView](https://github.com/misslng/WebTraceView)** | Unidbg Trace MCP | `HTTP/SSE` · 低 | Web 端指令级 Trace 分析器，支持对话式内存检索与读写断点；务必按地址切片查询，严禁把几百 MB 原始 `.trace` 直接塞进对话框。 | ⭐⭐⭐⭐⭐ |
 
 ---
 
 ### 4.3 原生调试器与真机/模拟器桥接
 
-| 项目仓库 | 核心引擎 | 适用场景 | 实战避坑提醒（必看） | 推荐度 |
-| :--- | :--- | :--- | :--- | :---: |
-| **[FlashZ/adb-mcp](https://github.com/FlashZ/adb-mcp)** | Android ADB | ★ 安卓日常必备：约 90 个结构化 JSON 返回的 ADB 工具（拉取 APK/SO、查看 `logcat`、端口转发、UI 截图） | 多台测试机同时插电脑时，务必在 `env` 中指定 `ADB_SERIAL`；需要更重度硬件/网络诊断可看 **[fullread/DeepADB](https://github.com/fullread/DeepADB)**。 | ⭐⭐⭐⭐⭐ |
-| **[stass/lldb-mcp](https://github.com/stass/lldb-mcp)** | LLDB | ★ iOS / NDK 调试：连接 `debugserver` / `lldb-server` 下硬件断点、读写寄存器与回溯调用栈 | 另有约 40 个工具的增强版 **[FYTJ/lldb-mcp-server](https://github.com/FYTJ/lldb-mcp-server)**；iOS 真机下断点前记得先用 `image list -o -f` 加上 ASLR 随机偏移！ | ⭐⭐⭐⭐ |
-| **[joshuayoes/ios-simulator-mcp](https://github.com/joshuayoes/ios-simulator-mcp)** | `xcrun simctl` / IDB | macOS 下驱动 iOS 模拟器自动化点击、读取视图树与截图复现交互路径 | 跨端双平台自动化也可参考 **[mobile-next/mobile-mcp](https://github.com/mobile-next/mobile-mcp)**（同时支持 iOS 与 Android 真机/模拟器）。 | ⭐⭐⭐⭐ |
-| **[duty1g/x64dbg-mcp-server](https://github.com/duty1g/x64dbg-mcp-server)** | x64dbg (Zig 原生插件) | Windows 端 PC 逆向、模拟器进程调试或脱壳辅助，零依赖单文件插件 | 社区同赛道还有 **[bromoket/x64dbg_mcp](https://github.com/bromoket/x64dbg_mcp)** 与 **[bivex/x64dbgMCP-Reworked](https://github.com/bivex/x64dbgMCP-Reworked)**。 | ⭐⭐⭐⭐ |
+| 项目仓库 | 核心引擎 | 传输 / Token 开销 | 适用场景与实战避坑提醒 | 推荐度 |
+| :--- | :--- | :---: | :--- | :---: |
+| **[FlashZ/adb-mcp](https://github.com/FlashZ/adb-mcp)** | Android ADB | `stdio` · 中 | **★ 安卓日常必备**：约 90 个结构化 JSON 工具（拉取 APK/SO、读 `logcat`、端口转发）。多设备插电脑务必设 `ADB_SERIAL`；重度诊断见 **[fullread/DeepADB](https://github.com/fullread/DeepADB)**。 | ⭐⭐⭐⭐⭐ |
+| **[stass/lldb-mcp](https://github.com/stass/lldb-mcp)** | LLDB | `stdio` · 低 | **★ iOS / NDK 真机调试**：对接 `debugserver` / `lldb-server` 下硬件读写断点。下静态地址断点前必先 `image list -o -f` 加 ASLR 偏移！增强版见 **[FYTJ/lldb-mcp-server](https://github.com/FYTJ/lldb-mcp-server)**。 | ⭐⭐⭐⭐ |
+| **[joshuayoes/ios-simulator-mcp](https://github.com/joshuayoes/ios-simulator-mcp)** | `xcrun simctl` / IDB | `stdio` · 低 | macOS 下驱动 iOS 模拟器视图树解析与交互触发；Android + iOS 真机统一桥接见 **[mobile-next/mobile-mcp](https://github.com/mobile-next/mobile-mcp)**。 | ⭐⭐⭐⭐ |
+| **[duty1g/x64dbg-mcp-server](https://github.com/duty1g/x64dbg-mcp-server)** | x64dbg (Zig) | `HTTP/SSE` · 低 | Windows 端 PC 逆向与模拟器进程调试，零依赖单文件插件。同赛道另有 **[bromoket/x64dbg_mcp](https://github.com/bromoket/x64dbg_mcp)** 与 **[bivex/x64dbgMCP-Reworked](https://github.com/bivex/x64dbgMCP-Reworked)**。 | ⭐⭐⭐⭐ |
 
 ---
 
-### 4.4 抓包拦截与移动安全扫描
+### 4.4 抓包拦截、私有协议分析与密码学确定性运算
 
-| 项目仓库 | 核心引擎 | 适用场景 | 实战避坑提醒（必看） | 推荐度 |
-| :--- | :--- | :--- | :--- | :---: |
-| **[snapspecter/mitmproxy-mcp](https://github.com/snapspecter/mitmproxy-mcp)** | mitmproxy | ★ 协议逆向主力：让 AI 实时筛选抓包流、比对多次请求 Header 差异（快速揪出 `sign` / `nonce` / `token` 变化字段）并重放测试 | 离线分析 `.mitm` 抓包存档也可搭配轻量版 **[u33pk/mitmproxy-mcp](https://github.com/u33pk/mitmproxy-mcp)**；抓包流里含超大图片/视频响应时务必按域名过滤，防止撑爆上下文。 | ⭐⭐⭐⭐⭐ |
-| **[PortSwigger/mcp-server](https://github.com/PortSwigger/mcp-server)** | Burp Suite 官方 | PortSwigger 官方出品的 BApp MCP 扩展，稳定连接 Proxy History 与 Repeater | 重度 Burp Suite Pro 玩家若需调用扫描器与 60+ 深度 API，可对比 **[Den-Sec/burp-mcp](https://github.com/Den-Sec/burp-mcp)** 或 **[Cyreslab-AI/burpsuite-mcp-server](https://github.com/Cyreslab-AI/burpsuite-mcp-server)**。 | ⭐⭐⭐⭐⭐ |
-| **[SecFathy/APktool-MCP](https://github.com/SecFathy/APktool-MCP)** | Apktool | 快速解包 Android 资源文件、`res/xml/network_security_config.xml` 与 Smali 代码检索 | 修改重打包前先看是否存在 V2/V3 签名强校验。 | ⭐⭐⭐⭐ |
-| **[plur1bu5/mobsf-mcp](https://github.com/plur1bu5/mobsf-mcp)** | MobSF | 自动化执行 APK / IPA 静态合规与漏洞初筛（硬编码密钥、导出组件、不安全加密模式） | 适合接包后的前 5 分钟全局体检报告生成。 | ⭐⭐⭐⭐ |
-
----
-
-### 4.5 综合 AI 逆向工作流与社区索引
-
-- **[morluto/rea](https://github.com/morluto/rea)**（Reverse Engineer Anything）：统一编排静态与动态引擎的 AI 逆向 CLI 与闭环工作流。
-- **[Masriyan/Claude-Code-CyberSecurity-Skill](https://github.com/Masriyan/Claude-Code-CyberSecurity-Skill)** & **[wshobson/agents](https://github.com/wshobson/agents)**：涵盖 ELF/PE/Mach-O 通用二进制模式分析的开源 Agent Skills 参考库。
-- **[zhuyansen/awesome-ai-reverse-engineering](https://github.com/zhuyansen/awesome-ai-reverse-engineering)** & **[crowdere/Awesome-RE-MCP](https://github.com/crowdere/Awesome-RE-MCP)**：泛二进制安全方向的英文社区索引。
+| 项目仓库 | 核心引擎 | 传输 / Token 开销 | 适用场景与实战避坑提醒 | 推荐度 |
+| :--- | :--- | :---: | :--- | :---: |
+| **[snapspecter/mitmproxy-mcp](https://github.com/snapspecter/mitmproxy-mcp)** | mitmproxy | `stdio` · 低 | **★ HTTP/HTTPS 协议主力**：实时按域名过滤流量、自动比对多次请求差异并重放。离线 `.mitm` 存档推荐 **[u33pk/mitmproxy-mcp](https://github.com/u33pk/mitmproxy-mcp)**；gRPC/WebSocket 多协议见 **[usk6666/yorishiro-proxy](https://github.com/usk6666/yorishiro-proxy)**。 | ⭐⭐⭐⭐⭐ |
+| **[PortSwigger/mcp-server](https://github.com/PortSwigger/mcp-server)** | Burp Suite 官方 | `SSE/stdio` · 低 | 官方出品稳定连接 Proxy History 与 Repeater。需深度调 Pro API 可看 **[Den-Sec/burp-mcp](https://github.com/Den-Sec/burp-mcp)**、**[Cy-S3c/BurpMCP-Ultra](https://github.com/Cy-S3c/BurpMCP-Ultra)**（工具多注意 Token 开销）或 **[Cyreslab-AI/burpsuite-mcp-server](https://github.com/Cyreslab-AI/burpsuite-mcp-server)**。 | ⭐⭐⭐⭐⭐ |
+| **[WayneCui/wireshark_mcp](https://github.com/WayneCui/wireshark_mcp)** | Wireshark / `tshark` | `stdio` · 低 | **★ 私有 TCP/UDP/QUIC 协议必备**：当 App 走非 HTTP 长连接或游戏二进制帧时，直接用 `tshark` 过滤器切片解析 `.pcap`。备选：**[mixelpixx/Wireshark-MCP](https://github.com/mixelpixx/Wireshark-MCP)**、**[bx33661/wireshark-mcp](https://github.com/bx33661/wireshark-mcp)**。 | ⭐⭐⭐⭐⭐ |
+| **[doublegate/CyberChef-MCP](https://github.com/doublegate/CyberChef-MCP)** | GCHQ CyberChef | `stdio` · 中 | **★ 根治大模型算错编解码**：封装 500+ 确定性算法（AES/SM4/XOR/Protobuf/Gzip/JWT/熵计算），让 AI 调用确定性算子代替心算字节运算。 | ⭐⭐⭐⭐⭐ |
 
 ---
 
-## 五、按场景拆分的一键 MCP 配置模板（`configs/`）
+### 4.5 解包重打包、固件提取与移动安全初筛
 
-**强烈不建议把十几个 MCP 同时塞进一个配置文件！** 本仓库在 [`./configs/`](./configs/) 下为你准备了三套经过精简验证的配置模板，按当前任务复制对应文件到你的客户端 `mcp_config.json` 即可：
+| 项目仓库 | 核心引擎 | 传输 / Token 开销 | 适用场景与实战避坑提醒 | 推荐度 |
+| :--- | :--- | :---: | :--- | :---: |
+| **[zinja-coder/apktool-mcp-server](https://github.com/zinja-coder/apktool-mcp-server)** | Apktool | `stdio` · 低 | 与 `jadx-ai-mcp` 同作者配套出品，解包 `AndroidManifest.xml`、`network_security_config.xml` 与 Smali 资源。备选：**[SecFathy/APktool-MCP](https://github.com/SecFathy/APktool-MCP)**。 | ⭐⭐⭐⭐ |
+| **[plur1bu5/mobsf-mcp](https://github.com/plur1bu5/mobsf-mcp)** | MobSF | `stdio` · 中 | 自动化生成 APK / IPA 合规漏洞与硬编码密钥初筛报告。 | ⭐⭐⭐⭐ |
+| **[Amz34/rekit](https://github.com/Amz34/rekit)** | YARA + capa + Ghidra | `stdio` · 低 | 只读安全分析套件，适合快速对可疑 Native 模块跑 YARA 规则与行为映射。固件/Binwalk 提取可参考 **[cyproxio/mcp-for-security](https://github.com/cyproxio/mcp-for-security)**。 | ⭐⭐⭐⭐ |
 
-1. **安卓逆向黄金 5 件套** 👉 [`configs/mcp_config.android-re.json`](./configs/mcp_config.android-re.json)
-   - `jadx-mcp-server`（Java 层检索）+ `ida-pro-mcp`（SO 层分析）+ `frida-mobile-mcp`（动态 Hook）+ `adbmcp`（真机控制）+ `mitmproxy-mcp`（抓包比对）。
-2. **iOS 逆向黄金 6 件套** 👉 [`configs/mcp_config.ios-re.json`](./configs/mcp_config.ios-re.json)
-   - `ida-pro-mcp` + `GhidraMCP` + `frida-mobile-mcp` + `lldb-mcp`（真机动态调试）+ `ios-simulator-mcp` + `mitmproxy-mcp`。
-3. **全量参考配置字典** 👉 [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
-   - 汇总全部主流逆向 MCP 启动参数供查阅裁剪。
+---
+
+### 4.6 综合 AI 逆向编排器与社区参考库
+
+- **[morluto/rea](https://github.com/morluto/rea)**（Reverse Engineer Anything）：串联静态反编译与 GDB/动态验证的统一编排 CLI。
+- **[Masriyan/Claude-Code-CyberSecurity-Skill](https://github.com/Masriyan/Claude-Code-CyberSecurity-Skill)** & **[wshobson/agents](https://github.com/wshobson/agents)**：通用桌面二进制安全 Agent Skills 参考。
+- **[zhuyansen/awesome-ai-reverse-engineering](https://github.com/zhuyansen/awesome-ai-reverse-engineering)** & **[crowdere/Awesome-RE-MCP](https://github.com/crowdere/Awesome-RE-MCP)**：泛二进制安全英文社区索引。
+
+---
+
+## 五、按场景拆分的 4 套一键 MCP 配置模板（`configs/`）
+
+**切忌把十几个 MCP 同时塞进一个配置文件！** 按当前分析目标从 [`./configs/`](./configs/) 复制对应精简配置即可：
+
+1. **安卓逆向黄金 5 件套** 👉 [`configs/mcp_config.android-re.json`](./configs/mcp_config.android-re.json)（`jadx-ai-mcp` + `ida-pro-mcp` + `frida-mobile-mcp` + `adbmcp` + `mitmproxy-mcp`）
+2. **iOS 逆向黄金 6 件套** 👉 [`configs/mcp_config.ios-re.json`](./configs/mcp_config.ios-re.json)（`ida-pro-mcp` + `GhidraMCP` + `frida-mobile-mcp` + `lldb-mcp` + `ios-simulator-mcp` + `mitmproxy-mcp`）
+3. **重度 SO 混淆与密码学专攻 4 件套** 👉 [`configs/mcp_config.so-ollvm-crypto.json`](./configs/mcp_config.so-ollvm-crypto.json)（`ida-pro-mcp` + `r2mcp` + `frida-mobile-mcp` + `CyberChef-MCP`，建议再按需挂 `trace-ui`）
+4. **全量启动参数参考字典** 👉 [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
 
 ---
 
 ## 六、实战总结：AI + MCP 辅助逆向的 5 大铁律
 
-1. **单次对话挂载 MCP 不超过 5 个**：每多挂一个包含 40+ 工具的 MCP，每轮对话就会多消耗数千至上万 Token，且模型选错工具的概率成倍上升。**Skill（按需加载不占内存）常驻开启，MCP 按安卓/iOS 场景切换。**
-2. **先判壳与加密，再跑静态反编译**：安卓先看自定义 `Application` 壳与 `.init_array` 字符串解密，iOS 必先跑 `otool -l` 确认 `cryptid == 0`。没脱壳前让 AI 读伪代码纯属浪费额度。
-3. **遇到 OLLVM 平坦化立刻停调 `decompile`**：几百个分支的 `while-switch` 状态机不要硬塞给大模型猜逻辑——先用 Frida Hook 锁定函数入参与返回值，再用 **Unidbg + `trace-ui` MCP** 从结果做逆向污点追踪。
-4. **用结构化 Skill 锁死 Frida 17 语法**：开启本仓库的 `android-frida-hook` / `ios-macho-re`，强制模型使用 `NativePointer` 实例方法（`p.readUtf8String()`）并遍历 `.overloads`，脚本一次跑通率可从不到 40% 提升至 90% 以上。
-5. **人定底层破防锚点，AI 接管体力活**：绕过内核级风控、改机检测、定制虚拟化壳与反 Frida 线程靠人的实战经验突防；突防之后，几百个接口字段比对、AES/HMAC/Protobuf 协议代码还原全部交给 MCP 5 倍速收尾。
+1. **先跑 0.2 秒本地初筛脚本，再开重型 MCP**：先用内置的 `apk_packer_detector.py`、`elf_so_triage.py` 或 `macho_ipa_triage.py` 摸清壳、签名、`cryptid` 和跨端引擎，能直接避开 80% 的无效静态分析。
+2. **单次会话挂载 MCP 严控在 5 个以内**：工具定义过多不仅每轮白烧上万 Token，还会显著拉低工具选择准确率。**8 个内置 Skills 可常驻开启（未触发不占 Token），MCP 按场景切换。**
+3. **遇到强 OLLVM 平坦化立即停调 `decompile`**：不要把几千行 `while-switch` 塞给模型硬猜——先用 Frida 抓清入参出参，再切 **Unidbg + `trace-ui` MCP** 从最终密文反向做污点追踪。
+4. **锁死 Frida 17 语法与重载遍历规范**：始终通过 `android-frida-hook` / `ios-macho-re` 约束模型使用 `ptr.readUtf8String()` 与 `.overloads` 遍历，脚本一次跑通率可稳定在 90% 以上。
+5. **无实测向量 `assert` 通过，绝不宣布算法还原完成**：字节编码、Hex 大小写和 JSON 空格差一字节就是错，必须严格走完 `protocol-sign-reconstruct` 的真值对账闭环。
 
 ---
 
@@ -214,7 +256,7 @@ mkdir -p .agents/skills && cp -r awesome-mobile-re-mcp-skills/skills/* .agents/s
 - **Medium / Dev.to**：[@muyang520](https://medium.com/@muyang520) · [dev.to/muyang](https://dev.to/muyang)
 - **微信公众号**：`沐阳逆向学习` ｜ **交流微信**：`Ays971124`
 
-> 如果这个仓库帮你省下了配环境和排坑的时间，欢迎点一颗 **Star ⭐** 支持持续更新！也欢迎阅读 [贡献指南](./CONTRIBUTING.md) 提交 Issue 或 PR 补充你实测好用的逆向 MCP 与 Skill。
+> 如果这套工具箱帮你省下了配环境和排坑的时间，欢迎点一颗 **Star ⭐** 支持持续更新！欢迎参阅 [贡献指南](./CONTRIBUTING.md) 提交 Issue 或 PR 共建。
 
 <p align="center">
   <a href="https://star-history.com/#muyang520/awesome-mobile-re-mcp-skills&Date">
@@ -226,4 +268,4 @@ mkdir -p .agents/skills && cp -r awesome-mobile-re-mcp-skills/skills/* .agents/s
 
 ## 八、合规与免责声明
 
-本仓库收录的所有开源工具、配置模板及 `SKILL.md` 工作流**仅限用于合法授权的安全测试、企业自有应用防御加固审计、学术研究及 CTF 竞赛**。使用者必须严格遵守所在地法律法规（包括但不限于《中华人民共和国网络安全法》《数据安全法》及相关司法解释），严禁将相关技术用于任何未经授权的抓包、脱壳、数据爬取或破坏计算机信息系统行为，一切违规使用后果由使用者自行承担。
+本仓库收录的所有开源工具、本地初筛脚本、配置模板及 `SKILL.md` 工作流**仅限用于合法授权的安全测试、企业自有应用防御加固审计、学术研究及 CTF 竞赛**。使用者必须严格遵守所在地法律法规（包括但不限于《中华人民共和国网络安全法》《数据安全法》及相关司法解释），严禁将相关技术用于任何未经授权的抓包、脱壳、数据爬取或破坏计算机信息系统行为，一切违规使用后果由使用者自行承担。

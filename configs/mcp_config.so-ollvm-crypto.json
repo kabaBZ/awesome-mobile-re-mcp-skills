@@ -1,0 +1,34 @@
+{
+  "mcpServers": {
+    "ida-pro-mcp": {
+      "command": "uvx",
+      "args": [
+        "ida-pro-mcp"
+      ]
+    },
+    "radare2": {
+      "command": "r2pm",
+      "args": [
+        "-r",
+        "r2mcp"
+      ]
+    },
+    "frida": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "frida-mobile-mcp"
+      ],
+      "env": {
+        "FRIDA_DEVICE_ID": "YOUR_DEVICE_SERIAL"
+      }
+    },
+    "cyberchef": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "cyberchef-mcp"
+      ]
+    }
+  }
+}

@@ -16,6 +16,12 @@ Never start static decompilation on an iOS App Store binary without checking Fai
 
 App Store binaries encrypt `__TEXT,__text` with FairPlay DRM. Decompiling an encrypted Mach-O in IDA Pro or Ghidra produces meaningless random instructions.
 
+Run the bundled cross-platform IPA/Mach-O scanner first (works on **Windows, Linux, and macOS** without needing Xcode `otool`):
+```bash
+python skills/ios-macho-re/scripts/macho_ipa_triage.py Target.ipa --json
+```
+- **Bundled Helper**: [macho_ipa_triage.py](./scripts/macho_ipa_triage.py)
+
 1. **Verify `cryptid` First**:
    ```bash
    otool -l Payload/TargetApp.app/TargetApp | grep -A 4 LC_ENCRYPTION_INFO

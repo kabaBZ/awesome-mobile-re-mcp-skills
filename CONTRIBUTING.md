@@ -20,13 +20,5 @@
 提交 PR 前可在仓库根目录运行内置校验：
 
 ```bash
-python3 -c "
-import json, glob
-for f in glob.glob('configs/*.json') + ['plugin.json', '.claude-plugin/plugin.json']:
-    json.load(open(f, encoding='utf-8'))
-for s in glob.glob('skills/*/SKILL.md'):
-    txt = open(s, encoding='utf-8').read()
-    assert txt.startswith('---\nname:') and 'description:' in txt.split('---')[1], s
-print('All JSON configs and SKILL.md files passed validation!')
-"
+python3 -m unittest discover -s tests -p "test_*.py" -v
 ```

@@ -14,7 +14,13 @@ Reversing commercial Android `.so` libraries fails when an AI agent dumps thousa
 
 ## Stage 1: Binary Fingerprinting & Packer Triage (30 Seconds)
 
-Before decompiling anything, inspect ELF metadata (`readelf -d`, `rabin2 -I`, or IDA Segments):
+Run the bundled zero-dependency ELF scanner first (parses `PT_DYNAMIC` even if section headers are stripped, lists `.init_array` constructors, static `Java_*` exports, and scans AES/SM4/SHA256/ChaCha20/TEA constants):
+```bash
+python skills/so-jni-triage/scripts/elf_so_triage.py libtarget.so --json
+```
+- **Bundled Helpers**: [elf_so_triage.py](./scripts/elf_so_triage.py) · [frida17_jni_and_init_tracer.js](./scripts/frida17_jni_and_init_tracer.js)
+
+Before decompiling anything, inspect ELF metadata (`elf_so_triage.py`, `readelf -d`, `rabin2 -I`, or IDA Segments):
 
 1. **Architecture**: Prioritize `arm64-v8a` (`AArch64`) over `armeabi-v7a`—64-bit registers (`X0–X7` args, `X0` return) produce cleaner decompiler output in IDA Hex-Rays and Ghidra.
 2. **Section / Segment Anomalies**:
