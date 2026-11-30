@@ -131,8 +131,8 @@ Mounting 15+ MCP servers simultaneously wastes tens of thousands of tokens per t
 
 Maintained by **Muyang (`Muyang RE & AI` / `和沐阳学逆向与Ai`)**:
 
-- **Instructor Track Record**: Dedicated to commercial **Android Reverse Engineering** and **iOS Reverse Engineering** engineering education, trusted by **nearly 1,000 paid students** (`近千名付费学员`), including security and anti-fraud engineers at **Didi, Trip.com (Ctrip), Shopee, and Qihoo 360**.
-- **Curriculum Model**: Android RE (`¥2999`) / iOS RE (`¥2999`) / Dual-Platform Bundle (`¥5398`) — **one-time payment, lifetime monthly updates (`一次付费，永久更新`, updated monthly since 2024)**.
+- **Instructor**: Focused on commercial-grade **Android Reverse Engineering** and **iOS Reverse Engineering** systematic hands-on training
+- **Curriculum**: Android Reverse Engineering / iOS Reverse Engineering / Dual-Platform Bundle — **one-time payment, lifetime updates (`一次付费，永久更新`)**
 
 ### Official Links
 - **Course Portal & Full Syllabus**: https://muyang520.github.io/muyangcoursedescription/

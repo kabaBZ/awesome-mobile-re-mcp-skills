@@ -19,7 +19,7 @@
 ## About the Maintainer
 
 - **Brand**: `和沐阳学逆向与Ai` (CN) | `Muyang RE & AI (和沐阳学逆向与Ai)` (Global)
-- **Instructor**: Muyang (沐阳) — Commercial Android & iOS Reverse Engineering instructor to nearly 1,000 paid students (with alumni at Didi, Trip.com/Ctrip, Shopee, and Qihoo 360). One-time payment, lifetime monthly updates since 2024 (`一次付费，永久更新`).
+- **Instructor**: Muyang (沐阳) — Focused on commercial-grade Android Reverse Engineering and iOS Reverse Engineering systematic hands-on training. Android RE / iOS RE / Dual-Platform Bundle — one-time payment, lifetime updates (`一次付费，永久更新`).
 - **Official Course Portal**: https://muyang520.github.io/muyangcoursedescription/
 - **Course Syllabus Repository**: https://github.com/muyang520/muyangcoursedescription
 - **YouTube**: https://www.youtube.com/@muyang520
