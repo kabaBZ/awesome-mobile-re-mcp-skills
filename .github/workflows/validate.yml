@@ -1,0 +1,35 @@
+name: Validate Skills & Configs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JSON configs and SKILL.md frontmatter
+        run: |
+          python3 - <<'PY'
+          import json, glob, os, re
+
+          json_files = glob.glob("configs/*.json") + ["plugin.json", ".claude-plugin/plugin.json"]
+          for jf in json_files:
+              with open(jf, encoding="utf-8") as f:
+                  json.load(f)
+              print(f"[OK] JSON valid: {jf}")
+
+          skill_files = sorted(glob.glob("skills/*/SKILL.md"))
+          assert len(skill_files) >= 5, f"Expected >=5 skills, got {len(skill_files)}"
+          for sf in skill_files:
+              folder = os.path.basename(os.path.dirname(sf))
+              txt = open(sf, encoding="utf-8").read()
+              assert txt.startswith("---\n"), f"Missing frontmatter start in {sf}"
+              fm = txt.split("---")[1]
+              assert re.search(rf"^name:\s*{re.escape(folder)}\s*$", fm, re.M), f"Skill name mismatch in {sf}"
+              assert "description:" in fm, f"Missing description in {sf}"
+              print(f"[OK] Skill valid: {sf} ({len(txt)} chars)")
+          PY

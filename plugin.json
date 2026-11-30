@@ -1,18 +1,18 @@
 {
   "name": "muyang-re-skills",
-  "displayName": "Muyang Mobile RE & AI Skills (和沐阳学逆向与Ai)",
-  "version": "1.0.0",
-  "description": "Battle-tested Android & iOS Reverse Engineering Agent Skills (Flutter HTTPS capture, Frida 16/17 hooking, Native SO/JNI triage, iOS Mach-O decryption & analysis) and curated MCP profiles by Muyang RE & AI (和沐阳学逆向与Ai).",
+  "displayName": "Awesome Mobile RE & AI Skills",
+  "version": "1.1.0",
+  "description": "Battle-tested Android & iOS Reverse Engineering Agent Skills (Flutter HTTPS capture, Frida 16/17 hooking, Native SO/JNI triage, iOS Mach-O analysis, and protocol signature reconstruction) plus curated MCP profiles.",
   "logo": "assets/logo.svg",
   "author": {
-    "name": "Muyang RE & AI (和沐阳学逆向与Ai)",
-    "url": "https://muyang520.github.io/muyangcoursedescription/"
+    "name": "Muyang (@muyang520)",
+    "url": "https://github.com/muyang520"
   },
-  "homepage": "https://muyang520.github.io/muyangcoursedescription/",
+  "homepage": "https://github.com/muyang520/awesome-mobile-re-mcp-skills",
   "repository": "https://github.com/muyang520/awesome-mobile-re-mcp-skills",
   "suggestedPrompts": [
     "使用 flutter-https-capture 诊断这个安卓 Flutter App 为什么挂代理抓不到包，并给出最优抓包路径",
     "使用 android-frida-hook 生成兼容 Frida 17 的 SSL Pinning 绕过与目标加密函数参数打印脚本",
-    "使用 so-jni-triage 帮我梳理这个安卓 SO 的 JNI_OnLoad 与 RegisterNatives 动态注册分析步骤"
+    "使用 protocol-sign-reconstruct 比对这两组抓包请求并基于 Frida 实测向量 1:1 还原 sign 签名算法"
   ]
 }
