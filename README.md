@@ -19,6 +19,10 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" /></a>
 </p>
 
+<p align="center">
+  <img src="./assets/architecture.jpg" width="860" alt="Awesome Mobile RE & AI Skills Architecture" />
+</p>
+
 ---
 
 ## 为什么做这个仓库？
