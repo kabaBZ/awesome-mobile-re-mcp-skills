@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Zero-dependency Android ELF (.so) Packer, PT_DYNAMIC (.init_array), JNI Export & Crypto Scanner.
 
-Parses ELF32/ELF64 directly via Program Headers (works even when Section Headers are stripped!).
+Parses ELF32 and ELF64 directly via Program Headers (works even when Section Headers are stripped!).
 Usage:
     python elf_so_triage.py libtarget.so [--json]
+
+Exit Codes:
+    0 - Valid ELF binary analyzed successfully
+    2 - File not found
+    3 - Invalid or truncated ELF binary format
 """
 import argparse
 import json
@@ -11,10 +16,20 @@ import os
 import struct
 import sys
 
+
+def _configure_utf8_stdio():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 EM_MACHINES = {3: "x86", 40: "ARM32", 62: "x86_64", 183: "ARM64 (AArch64)"}
 PT_LOAD, PT_DYNAMIC = 1, 2
-DT_NULL, DT_NEEDED, DT_STRTAB, DT_SYMTAB, DT_SONAME = 0, 1, 5, 6, 14
-DT_INIT, DT_INIT_ARRAY, DT_INIT_ARRAYSZ, DT_SYMENT = 12, 25, 27, 11
+DT_NULL, DT_NEEDED, DT_STRTAB, DT_SYMTAB = 0, 1, 5, 6
+DT_INIT, DT_INIT_ARRAY, DT_INIT_ARRAYSZ = 12, 25, 27
 
 CRYPTO_SIGNATURES = {
     "AES Forward S-Box": bytes.fromhex("637c777bf26b6fc53001672bfed7ab76"),
@@ -26,6 +41,14 @@ CRYPTO_SIGNATURES = {
     "TEA / XTEA / XXTEA Delta (LE)": bytes.fromhex("b979379e"),
     "CRC32 Standard Polynomial (LE)": bytes.fromhex("2083b8ed"),
 }
+
+
+class TriageError(Exception):
+    def __init__(self, code, message, exit_code=3):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.exit_code = exit_code
 
 
 def vaddr_to_offset(vaddr, load_segments):
@@ -43,24 +66,40 @@ def read_cstring(data, offset):
 
 
 def inspect_elf(path):
-    with open(path, "rb") as f:
-        data = f.read()
-    if len(data) < 64 or data[:4] != b"\x7fELF":
-        raise ValueError(f"Not a valid ELF binary: {path}")
+    if not os.path.isfile(path):
+        raise TriageError("FILE_NOT_FOUND", f"ELF file not found: {path}", exit_code=2)
+
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError as exc:
+        raise TriageError("IO_ERROR", f"Cannot read file ({exc}): {path}", exit_code=2)
+
+    if len(data) < 52 or data[:4] != b"\x7fELF":
+        raise TriageError("INVALID_ELF_MAGIC", f"Not a valid ELF binary (missing \\x7fELF header): {path}", exit_code=3)
 
     ei_class = data[4]  # 1 = 32-bit, 2 = 64-bit
     ei_data = data[5]   # 1 = LE, 2 = BE
+    if ei_class not in (1, 2) or ei_data not in (1, 2):
+        raise TriageError("UNSUPPORTED_ELF_IDENT", f"Invalid ELF class ({ei_class}) or endianness ({ei_data}): {path}", exit_code=3)
+
     endian = "<" if ei_data == 1 else ">"
     is64 = ei_class == 2
+    min_hdr = 64 if is64 else 52
+    if len(data) < min_hdr:
+        raise TriageError("TRUNCATED_ELF_HEADER", f"Truncated ELF{'64' if is64 else '32'} header ({len(data)} bytes): {path}", exit_code=3)
 
-    if is64:
-        e_type, e_machine, _, e_entry, e_phoff, e_shoff, _, _, e_phentsize, e_phnum, e_shentsize, e_shnum, _ = (
-            struct.unpack_from(f"{endian}HHIQQQIHHHHHH", data, 16)
-        )
-    else:
-        e_type, e_machine, _, e_entry, e_phoff, e_shoff, _, _, e_phentsize, e_phnum, e_shentsize, e_shnum, _ = (
-            struct.unpack_from(f"{endian}HHIIIIIHHHHHH", data, 16)
-        )
+    try:
+        if is64:
+            e_type, e_machine, _, e_entry, e_phoff, e_shoff, _, _, e_phentsize, e_phnum, e_shentsize, e_shnum, _ = (
+                struct.unpack_from(f"{endian}HHIQQQIHHHHHH", data, 16)
+            )
+        else:
+            e_type, e_machine, _, e_entry, e_phoff, e_shoff, _, _, e_phentsize, e_phnum, e_shentsize, e_shnum, _ = (
+                struct.unpack_from(f"{endian}HHIIIIIHHHHHH", data, 16)
+            )
+    except struct.error as exc:
+        raise TriageError("MALFORMED_ELF_HEADER", f"Malformed ELF header ({exc}): {path}", exit_code=3)
 
     anomalies = []
     if e_shnum == 0 or e_shoff == 0 or e_shoff >= len(data):
@@ -72,39 +111,45 @@ def inspect_elf(path):
     dyn_offset, dyn_size = None, 0
     rwx_segments = 0
 
-    for i in range(e_phnum):
-        off = e_phoff + i * e_phentsize
-        if off + e_phentsize > len(data):
-            break
-        if is64:
-            p_type, p_flags, p_offset, p_vaddr, _, p_filesz, p_memsz, _ = struct.unpack_from(
-                f"{endian}IIQQQQQQ", data, off
-            )
-        else:
-            p_type, p_offset, p_vaddr, _, p_filesz, p_memsz, p_flags, _ = struct.unpack_from(
-                f"{endian}IIIIIIII", data, off
-            )
-        if p_type == PT_LOAD:
-            load_segments.append((p_vaddr, p_memsz, p_offset, p_filesz))
-            if (p_flags & 0x1) and (p_flags & 0x2):  # PF_X | PF_W
-                rwx_segments += 1
-        elif p_type == PT_DYNAMIC:
-            dyn_offset, dyn_size = p_offset, p_filesz
+    if e_phnum > 0 and e_phentsize >= (56 if is64 else 32):
+        for i in range(min(e_phnum, 256)):
+            off = e_phoff + i * e_phentsize
+            if off + e_phentsize > len(data):
+                anomalies.append("Truncated Program Header table")
+                break
+            try:
+                if is64:
+                    p_type, p_flags, p_offset, p_vaddr, _, p_filesz, p_memsz, _ = struct.unpack_from(
+                        f"{endian}IIQQQQQQ", data, off
+                    )
+                else:
+                    p_type, p_offset, p_vaddr, _, p_filesz, p_memsz, p_flags, _ = struct.unpack_from(
+                        f"{endian}IIIIIIII", data, off
+                    )
+            except struct.error:
+                break
+            if p_type == PT_LOAD:
+                load_segments.append((p_vaddr, p_memsz, p_offset, p_filesz))
+                if (p_flags & 0x1) and (p_flags & 0x2):
+                    rwx_segments += 1
+            elif p_type == PT_DYNAMIC:
+                dyn_offset, dyn_size = p_offset, p_filesz
 
     if rwx_segments > 0:
         anomalies.append(f"{rwx_segments} writable+executable (RWX) PT_LOAD segment(s) detected (self-modifying / packed SO)")
 
     needed_libs = []
     needed_str_offsets = []
-    strtab_vaddr = symtab_vaddr = init_vaddr = init_array_vaddr = None
+    strtab_vaddr = init_vaddr = init_array_vaddr = None
     init_array_sz = 0
     ptr_size = 8 if is64 else 4
 
-    if dyn_offset is not None and dyn_offset + dyn_size <= len(data):
+    if dyn_offset is not None and 0 <= dyn_offset < len(data):
         step = 16 if is64 else 8
         fmt = f"{endian}qQ" if is64 else f"{endian}iI"
-        for pos in range(dyn_offset, dyn_offset + dyn_size, step):
-            if pos + step > len(data):
+        end_dyn = min(len(data), dyn_offset + dyn_size)
+        for pos in range(dyn_offset, end_dyn, step):
+            if pos + step > end_dyn:
                 break
             d_tag, d_val = struct.unpack_from(fmt, data, pos)
             if d_tag == DT_NULL:
@@ -113,8 +158,6 @@ def inspect_elf(path):
                 needed_str_offsets.append(d_val)
             elif d_tag == DT_STRTAB:
                 strtab_vaddr = d_val
-            elif d_tag == DT_SYMTAB:
-                symtab_vaddr = d_val
             elif d_tag == DT_INIT:
                 init_vaddr = d_val
             elif d_tag == DT_INIT_ARRAY:
@@ -129,7 +172,7 @@ def inspect_elf(path):
     init_constructors = []
     if init_vaddr:
         init_constructors.append(hex(init_vaddr))
-    if init_array_vaddr and init_array_sz:
+    if init_array_vaddr and init_array_sz > 0:
         ia_off = vaddr_to_offset(init_array_vaddr, load_segments)
         count = init_array_sz // ptr_size
         if ia_off is not None and ia_off + init_array_sz <= len(data):
@@ -139,19 +182,19 @@ def inspect_elf(path):
                 if fn:
                     init_constructors.append(hex(fn))
 
-    # Scan Section Headers for .dynsym if intact to extract JNI exports accurately
     jni_exports = []
     has_jni_onload = False
-    if e_shnum > 0 and e_shoff + e_shnum * e_shentsize <= len(data):
+    expected_sh_size = 64 if is64 else 40
+    if e_shnum > 0 and e_shentsize >= expected_sh_size and e_shoff + e_shnum * e_shentsize <= len(data):
         sh_fmt = f"{endian}IIQQQQIIQQ" if is64 else f"{endian}IIIIIIIIII"
-        sections = [struct.unpack_from(sh_fmt, data, e_shoff + i * e_shentsize) for i in range(e_shnum)]
+        sections = [struct.unpack_from(sh_fmt, data, e_shoff + i * e_shentsize) for i in range(min(e_shnum, 512))]
         for sh in sections:
-            sh_type = sh[1]
-            if sh_type == 11:  # SHT_DYNSYM
-                sh_offset, sh_size, sh_link, _, _, sh_entsize = sh[4], sh[5], sh[6], sh[7], sh[8], sh[9]
-                if sh_link < len(sections) and sh_entsize > 0:
+            if sh[1] == 11:  # SHT_DYNSYM
+                sh_offset, sh_size, sh_link, sh_entsize = sh[4], sh[5], sh[6], sh[9]
+                sym_min = 24 if is64 else 16
+                if sh_link < len(sections) and sh_entsize >= sym_min and sh_offset + sh_size <= len(data):
                     str_sh_offset = sections[sh_link][4]
-                    for s_idx in range(sh_size // sh_entsize):
+                    for s_idx in range(min(sh_size // sh_entsize, 20000)):
                         s_pos = sh_offset + s_idx * sh_entsize
                         if is64:
                             st_name, st_info, _, st_shndx, st_value, _ = struct.unpack_from(f"{endian}IBBHQQ", data, s_pos)
@@ -174,6 +217,7 @@ def inspect_elf(path):
             crypto_hits[label] = hex(idx)
 
     return {
+        "ok": True,
         "file": os.path.abspath(path),
         "size_kb": round(len(data) / 1024, 1),
         "arch": EM_MACHINES.get(e_machine, f"e_machine={e_machine}"),
@@ -189,12 +233,21 @@ def inspect_elf(path):
 
 
 def main():
+    _configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Triage Android ELF (.so) binaries without IDA/Ghidra.")
     parser.add_argument("so_file", help="Path to target .so file")
     parser.add_argument("--json", action="store_true", help="Output JSON")
     args = parser.parse_args()
 
-    rep = inspect_elf(args.so_file)
+    try:
+        rep = inspect_elf(args.so_file)
+    except TriageError as err:
+        if args.json:
+            print(json.dumps({"ok": False, "error_code": err.code, "error": err.message}, ensure_ascii=False, indent=2))
+        else:
+            print(f"[ERROR] ({err.code}) {err.message}", file=sys.stderr)
+        raise SystemExit(err.exit_code)
+
     if args.json:
         print(json.dumps(rep, ensure_ascii=False, indent=2))
         return

@@ -1,6 +1,6 @@
 {
   "name": "muyang-re-skills",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "8 production-grade Android & iOS Reverse Engineering Agent Skills, zero-dependency Python/Frida 17 triage tools, and 50+ verified MCP profiles.",
   "author": {
     "name": "Muyang (@muyang520)",

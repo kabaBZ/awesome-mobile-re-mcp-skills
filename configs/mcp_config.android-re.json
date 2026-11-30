@@ -1,41 +1,46 @@
 {
   "mcpServers": {
     "jadx-mcp-server": {
-      "command": "uv",
+      "command": "uvx",
       "args": [
-        "--directory",
-        "/PATH/TO/jadx_mcp_server",
-        "run",
-        "jadx_mcp.py"
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/zinja-coder/jadx-mcp-server@a8e5b7de4f7d7f9ef0ccea9d063631133105bd34",
+        "jadx_mcp_server"
       ]
     },
     "ida-pro-mcp": {
       "command": "uvx",
       "args": [
-        "ida-pro-mcp"
+        "--python",
+        "3.12",
+        "ida-pro-mcp==1.4.0"
       ]
     },
     "frida": {
       "command": "npx",
       "args": [
         "-y",
-        "frida-mobile-mcp"
-      ],
-      "env": {
-        "FRIDA_DEVICE_ID": "YOUR_DEVICE_SERIAL_OR_EMULATOR"
-      }
+        "frida-mobile-mcp@0.7.3"
+      ]
     },
     "adb": {
-      "command": "adbmcp",
-      "args": [],
-      "env": {
-        "ADB_SERIAL": "YOUR_DEVICE_SERIAL_OR_EMULATOR"
-      }
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/FlashZ/adb-mcp@84533098932fb0a7c866e3f3b30a6da8d9311f90",
+        "adbmcp"
+      ]
     },
     "mitmproxy-mcp": {
       "command": "uvx",
       "args": [
-        "mitmproxy-mcp"
+        "--python",
+        "3.12",
+        "mitmproxy-mcp==0.6.1"
       ]
     }
   }

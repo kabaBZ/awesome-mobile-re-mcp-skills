@@ -1,7 +1,10 @@
 /**
- * Frida 16 & Frida 17 Non-Destructive Anti-Analysis & Environment Check Probe
- * Logs which native threads (`pthread_create`), `/proc/self/*` paths (`openat`),
- * and system properties (`__system_property_get`) are inspected before crash/exit.
+ * Frida 16 & Frida 17 Non-Destructive Anti-Analysis & Inline Syscall (`svc`) Probe
+ * Logs:
+ *   1. Watchdog threads spawned inside app modules (`pthread_create` `mod!offset`)
+ *   2. Sensitive `/proc/self/*`, root, and Frida paths opened via `openat`
+ *   3. System debug/bootloader property checks (`__system_property_get`)
+ *   4. Executable ARM64 inline syscall instructions (`svc #0` / Darwin `svc #0x80`) scanned on `dlopen`
  *
  * Usage (Authorized Security Testing Only):
  *   frida -U -f com.example.app -l frida17_anti_detect_probe.js
@@ -23,9 +26,39 @@ const SUSPICIOUS_PATH_KEYWORDS = [
   "/system/xbin/su",
 ];
 
+const scannedModules = new Set();
+
 function isAppModule(mod) {
   if (!mod) return false;
-  return mod.path.startsWith("/data/app/") || mod.path.startsWith("/data/data/") || mod.path.includes("/private/var/containers/");
+  return (
+    mod.path.startsWith("/data/app/") ||
+    mod.path.startsWith("/data/data/") ||
+    mod.path.includes("/private/var/containers/")
+  );
+}
+
+function scanModuleInlineSyscalls(mod) {
+  if (!mod || Process.arch !== "arm64" || scannedModules.has(mod.name)) return;
+  scannedModules.add(mod.name);
+
+  // ARM64 little-endian `svc #0` = 01 00 00 d4 (Android Linux); `svc #0x80` = 01 10 00 d4 (iOS Darwin)
+  const svcPattern = Process.platform === "darwin" ? "01 10 00 d4" : "01 00 00 d4";
+  const label = Process.platform === "darwin" ? "svc #0x80" : "svc #0";
+  const hits = [];
+
+  const ranges = mod.enumerateRanges("r-x");
+  for (let i = 0; i < ranges.length; i++) {
+    try {
+      const matches = Memory.scanSync(ranges[i].base, ranges[i].size, svcPattern);
+      for (let j = 0; j < matches.length && hits.length < 12; j++) {
+        hits.push(matches[j].address.sub(mod.base).toString());
+      }
+    } catch (_e) {}
+  }
+
+  if (hits.length > 0) {
+    console.log(`[InlineSyscall] ${mod.name} contains ${hits.length}+ ${label} site(s): ${hits.join(", ")}`);
+  }
 }
 
 function probePthreadCreate() {
@@ -39,6 +72,7 @@ function probePthreadCreate() {
       const startRoutine = args[2];
       const mod = Process.findModuleByAddress(startRoutine);
       if (isAppModule(mod)) {
+        scanModuleInlineSyscalls(mod);
         const offset = startRoutine.sub(mod.base);
         console.log(`[ThreadSpawn] ${mod.name}!${offset} (entry=${startRoutine})`);
       }
@@ -94,9 +128,35 @@ function probeSystemProperties() {
   });
 }
 
+function watchAppDlopenForSyscalls() {
+  const dlopenPtr =
+    Process.findModuleByName("libdl.so")?.findExportByName("android_dlopen_ext") ||
+    Process.findModuleByName("libSystem.B.dylib")?.findExportByName("dlopen");
+  if (!dlopenPtr) return;
+
+  Interceptor.attach(dlopenPtr, {
+    onEnter(args) {
+      this.path = args[0].isNull() ? "" : args[0].readUtf8String();
+    },
+    onLeave() {
+      if (this.path) {
+        const name = this.path.split("/").pop();
+        const mod = Process.findModuleByName(name);
+        if (isAppModule(mod)) {
+          scanModuleInlineSyscalls(mod);
+        }
+      }
+    },
+  });
+}
+
 setImmediate(() => {
+  Process.enumerateModules().forEach((m) => {
+    if (isAppModule(m)) scanModuleInlineSyscalls(m);
+  });
+  watchAppDlopenForSyscalls();
   probePthreadCreate();
   probeOpenat();
   probeSystemProperties();
-  console.log("[+] Anti-analysis diagnostic probe active (logging pthread_create, openat, __system_property_get)");
+  console.log("[+] Anti-analysis & inline svc probe active (pthread_create, openat, properties, ARM64 svc scan)");
 });

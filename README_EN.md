@@ -10,12 +10,13 @@
   <a href="./skills/">8 Original RE Skills</a> ·
   <a href="./configs/">MCP Config Profiles</a> ·
   <a href="./install.py">One-Click Installer & Doctor</a> ·
+  <a href="./CHANGELOG.md">Changelog</a> ·
   <a href="./CONTRIBUTING.md">Contributing</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml"><img src="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml/badge.svg" alt="Validate Skills & Configs" /></a>
-  <img src="https://img.shields.io/badge/Version-v2.0-2563EB?style=flat-square" alt="v2.0" />
+  <img src="https://img.shields.io/badge/Version-v2.1.0-2563EB?style=flat-square" alt="v2.1.0" />
   <img src="https://img.shields.io/badge/MCP%20Verified-50%2B%20Repos-0F172A?style=flat-square" alt="50+ Verified MCPs" />
   <img src="https://img.shields.io/badge/Agent%20Skills-8%20Domain%20SOPs%20%2B%20CLIs-10B981?style=flat-square" alt="8 Skills + CLIs" />
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/stargazers"><img src="https://img.shields.io/github/stars/muyang520/awesome-mobile-re-mcp-skills?style=flat-square&color=F59E0B" alt="GitHub Stars" /></a>
@@ -70,7 +71,7 @@ Every bundled Python tool uses **100% Python 3 standard library** (runs on Windo
 
 | # | Skill | Bundled Scripts (`scripts/`) | Core Engineering Capability |
 | :---: | :--- | :--- | :--- |
-| **01** | **[`android-dex-unpacking`](./skills/android-dex-unpacking/SKILL.md)** | [`apk_packer_detector.py`](./skills/android-dex-unpacking/scripts/apk_packer_detector.py) | Parses `APK Sig Block 42` (V1/V2/V3/V3.1 schemes), fingerprints 18+ commercial packers & cross-platform frameworks in 0.2s, and routes Gen 1–4 unpacking (`frida-dexdump` vs `FART`/`Youpk` vs `dex2c`). |
+| **01** | **[`android-dex-unpacking`](./skills/android-dex-unpacking/SKILL.md)** | [`apk_packer_detector.py`](./skills/android-dex-unpacking/scripts/apk_packer_detector.py) | Parses `APK Sig Block 42` (V1/V2/V3/V3.1 schemes), fingerprints **18 commercial packers + 6 cross-platform frameworks (24 signatures)** in 0.2s, and routes Gen 1–4 unpacking (`frida-dexdump` vs `FART`/`Youpk` vs `dex2c`). |
 | **02** | **[`flutter-https-capture`](./skills/flutter-https-capture/SKILL.md)** | [`frida17_flutter_boringssl_bypass.js`](./skills/flutter-https-capture/scripts/frida17_flutter_boringssl_bypass.js) | Enforces Layer-3 VPN/TUN routing + QUIC blocking, checks all 4 hard boundaries of `mitmproxy --emudhra` (post-Oct 2026 CA revocations), `reFlutter` V2/V3 checks, and delayed `dlopen` BoringSSL hooking. |
 | **03** | **[`android-frida-hook`](./skills/android-frida-hook/SKILL.md)** | [`frida17_android_swiss_army.js`](./skills/android-frida-hook/scripts/frida17_android_swiss_army.js) | Eliminates Frida 17 `Memory.*` crashes, iterates obfuscated `.overloads`, serializes `byte[]` safely as Hex, auto-switches secondary `DexClassLoader`s, and bypasses proxy/VPN checks. |
 | **04** | **[`so-jni-triage`](./skills/so-jni-triage/SKILL.md)** | [`elf_so_triage.py`](./skills/so-jni-triage/scripts/elf_so_triage.py)<br>[`frida17_jni_and_init_tracer.js`](./skills/so-jni-triage/scripts/frida17_jni_and_init_tracer.js) | Parses ELF32/64 `PT_DYNAMIC` even when section headers are stripped, scans `.init_array` & AES/SM4/SHA256/ChaCha20/TEA constants, resolves `RegisterNatives` IDA offsets in 2s, and pivots OLLVM to `Unidbg + trace-ui`. |
@@ -81,20 +82,24 @@ Every bundled Python tool uses **100% Python 3 standard library** (runs on Windo
 
 ---
 
-## 2. One-Command Installer & Toolchain Doctor (`install.py`)
+## 2. Safe Installer, Multi-Client Config Generator & Toolchain Doctor (`install.py`)
 
 ```bash
 git clone https://github.com/muyang520/awesome-mobile-re-mcp-skills.git
 cd awesome-mobile-re-mcp-skills
 
-# Diagnose local RE & MCP prerequisites (Python, uv, npx, adb, frida, jadx, mitmproxy, r2)
-python install.py --doctor
+# Strict version, exit-code, Frida device parity & JSON-RPC 2.0 MCP stdio handshake check
+python install.py --doctor --profile android-re --strict --smoke-mcp
 
-# Install all 8 skills (with bundled scripts/) into your preferred coding agent
+# Non-destructive atomic installation (protects modified user files by default; pass --force to back up & replace)
 python install.py --target antigravity                 # Google Antigravity global plugin
 python install.py --target claude                      # Claude Code (~/.claude/skills/)
 python install.py --target workspace --dir /path/proj  # Project workspace (.agents/skills/ for Cursor / Windsurf / Codex)
-python install.py --target all                         # Both Antigravity & Claude Code
+
+# Render pinned, placeholder-free MCP configs from configs/dependencies.lock.json
+python install.py --render-mcp --profile android-re --client claude --auto-device
+python install.py --render-mcp --profile android-re --client vscode --output .vscode/mcp.json
+python install.py --render-mcp --profile android-re --client codex --output ~/.codex/config.toml
 ```
 
 ---
@@ -108,7 +113,7 @@ python install.py --target all                         # Both Antigravity & Clau
 | **[mrexodia/ida-pro-mcp](https://github.com/mrexodia/ida-pro-mcp)** | IDA Pro (8.3 / 9.x) | `stdio/SSE` · Low | Primary `.so` & `Mach-O` static MCP. Match IDA's active Python interpreter with `ida-pro-mcp --install`. | ⭐⭐⭐⭐⭐ |
 | **[zinja-coder/jadx-ai-mcp](https://github.com/zinja-coder/jadx-ai-mcp)** | JADX-GUI | `stdio` · Med | Live APK Java/Smali search & XREFs. Narrow multi-DEX targets via string search first. | ⭐⭐⭐⭐⭐ |
 | **[dawnslab/jebmcp](https://github.com/dawnslab/jebmcp)** | JEB Pro | `stdio` · Low | Superior DEX deobfuscation on heavy commercial apps. Alternatives: **[xihan123/jebmcp](https://github.com/xihan123/jebmcp)**, **[dPhoeniixx/dJEB_mcp_server](https://github.com/dPhoeniixx/dJEB_mcp_server)**. | ⭐⭐⭐⭐⭐ |
-| **[LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP)** | Ghidra | `stdio/HTTP` · Med | Free cross-platform decompiler (`uvx` ready). Wait for Auto-Analysis completion on large `libflutter.so`. Fork: **[bethington/ghidra-mcp](https://github.com/bethington/ghidra-mcp)**. | ⭐⭐⭐⭐⭐ |
+| **[LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP)** | Ghidra (>=12.1.4) | `stdio/HTTP` · Med | Free cross-platform decompiler (pinned SHA via `uvx`). Upstream currently requires **Ghidra `>= 12.1.4`**; wait for Auto-Analysis completion on large `libflutter.so`. Fork: **[bethington/ghidra-mcp](https://github.com/bethington/ghidra-mcp)**. | ⭐⭐⭐⭐⭐ |
 | **[radareorg/radare2-mcp](https://github.com/radareorg/radare2-mcp)** | radare2 (`r2mcp`) | `stdio` · Very Low | Official C server (`r2pm -Uci r2mcp`)—fastest way to scan `svc #0` bytes (`/x 010000d4`) and headers without GUI overhead. | ⭐⭐⭐⭐⭐ |
 | **[rizinorg/rizin-mcp](https://github.com/rizinorg/rizin-mcp)** | Rizin / RzGhidra | `stdio` · Low | Official Rust server; pair with **[kd992102/rizin-mcp](https://github.com/kd992102/rizin-mcp)** for Mandiant **`capa`** capability mapping. | ⭐⭐⭐⭐ |
 | **[fosdickio/binary_ninja_mcp](https://github.com/fosdickio/binary_ninja_mcp)** | Binary Ninja | `stdio/HTTP` · Med | MLIL/HLIL scripted deobfuscation. Alternatives: **[MCPPhalanx/binaryninja-mcp](https://github.com/MCPPhalanx/binaryninja-mcp)**, **[symgraph/BinAssistMCP](https://github.com/symgraph/BinAssistMCP)**. | ⭐⭐⭐⭐ |
@@ -151,13 +156,13 @@ python install.py --target all                         # Both Antigravity & Clau
 
 ---
 
-## 4. Scenario-Split MCP Configuration Profiles (`./configs/`)
+## 4. Scenario-Split Pinned MCP Profiles (`./configs/`)
 
-Keep active MCP servers `<= 5` per session to preserve context budget and tool-selection precision:
-- **Android RE Stack (5 servers)** -> [`configs/mcp_config.android-re.json`](./configs/mcp_config.android-re.json)
-- **iOS RE Stack (6 servers)** -> [`configs/mcp_config.ios-re.json`](./configs/mcp_config.ios-re.json)
+All profiles are rendered from [`configs/dependencies.lock.json`](./configs/dependencies.lock.json) (exact PyPI `==`, npm `@x.y.z`, and 40-char Git commit SHAs with zero `/PATH/TO` placeholders) and strictly keep active MCP servers `<= 5` per scenario:
+- **Android RE Stack (5 servers)** -> [`configs/mcp_config.android-re.json`](./configs/mcp_config.android-re.json) · [VS Code](./configs/vscode/mcp.android-re.json) · [Codex TOML](./configs/codex/config.android-re.toml)
+- **iOS RE Stack (5 servers)** -> [`configs/mcp_config.ios-re.json`](./configs/mcp_config.ios-re.json)
 - **Native SO / OLLVM / Crypto Specialist Stack (4 servers)** -> [`configs/mcp_config.so-ollvm-crypto.json`](./configs/mcp_config.so-ollvm-crypto.json)
-- **Full Reference Dictionary** -> [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
+- **Full Locked Reference Dictionary** -> [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
 
 ---
 

@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to **Awesome Mobile Reverse Engineering MCP & Agent Skills** are documented in this file.
+This project adheres to [Semantic Versioning](https://semver.org/).
+
+---
+
+## [2.1.0] - 2026-11-30
+
+### Added
+- **Pinned Dependency Lockfile (`configs/dependencies.lock.json`)**: Locks exact PyPI package versions (`==`), npm versions (`@x.y.z`), 40-character Git commit SHAs, Python/Node engine requirements, and companion host tool constraints (e.g., Ghidra `>= 12.1.4`, Node `>= 22.12` / `>= 24`).
+- **Multi-Client MCP Configuration Generator (`install.py render-mcp`)**: Renders placeholder-free, ready-to-launch MCP configurations directly from `dependencies.lock.json` across **Claude Code / Antigravity / Cursor (`mcpServers` JSON)**, **VS Code (`.vscode/mcp.json` `servers` JSON)**, and **OpenAI Codex (`~/.codex/config.toml` TOML)** with optional live `adb devices` serial auto-detection.
+- **Real MCP Stdio Handshake Smoke Test & Strict Doctor (`install.py --doctor --strict --smoke-mcp`)**: Validates tool exit codes, minimum semantic versions, Node/Python engine compatibility, host-vs-device `frida-server` version parity, and JSON-RPC 2.0 `initialize` MCP handshakes.
+- **External Link Auditor & Snapshot (`scripts/check_links.py`, `.github/workflows/link_audit.yml`, `configs/link_status_snapshot.json`)**: Automated weekly cron + manual link health workflow with committed verification snapshot.
+- **Expanded Packer & Framework Signatures**: `apk_packer_detector.py` now covers **18 commercial Android packers** and **6 cross-platform frameworks** (24 total signatures, enforced by unit test assertions).
+- **Governance & Release Engineering**: Added `CHANGELOG.md`, `SECURITY.md`, and `.github/` Issue & Pull Request templates.
+
+### Changed
+- **Safe Atomic Installer (`install.py`)**: Refuses to overwrite modified user directories by default (displays SHA-256 file diff summary and exits with code `2`); `--force` creates a timestamped backup and performs atomic directory replacement.
+- **UTF-8 Everywhere & Structured CLI Error Handling**: Explicit UTF-8 stream reconfiguration fixes `UnicodeDecodeError` on default Chinese Windows (`cp936` GBK) terminals; all 4 triage CLIs now return stable exit codes (`0` OK, `2` missing file/args, `3` malformed binary) and `--json` error objects instead of raw Python tracebacks.
+- **Frida 17 Scripts**: `frida17_android_swiss_army.js` now executes immediate startup reconnaissance when loaded via `frida -l` alongside RPC exports; `frida17_anti_detect_probe.js` now performs in-memory ARM64 `svc #0` / `svc #0x80` instruction scanning on loaded app modules.
+- **iOS MCP Profile**: Trimmed `configs/mcp_config.ios-re.json` to `<= 5` active servers to strictly match the context-budget rule across all scenario profiles.
+- **Cross-Platform CI Matrix**: Upgraded `.github/workflows/validate.yml` to run across **Ubuntu, Windows, and macOS** (`Python 3.8 / 3.11 / 3.13` + Node.js V8 Frida script execution tests + malformed binary negative tests).
+
+---
+
+## [2.0.0] - 2026-11-30
+
+### Added
+- Expanded to **8 domain-specific Mobile RE Agent Skills** (`android-dex-unpacking`, `flutter-https-capture`, `android-frida-hook`, `so-jni-triage`, `ios-macho-re`, `anti-analysis-bypass`, `il2cpp-hermes-miniapp`, `protocol-sign-reconstruct`).
+- Added 4 zero-dependency Python 3 stdlib triage CLIs (`apk_packer_detector.py`, `elf_so_triage.py`, `macho_ipa_triage.py`, `http_packet_differ.py`) and 4 Frida 17 instrumentation scripts.
+- Expanded curated MCP matrix to **50+ live-verified repositories** with transport & token-cost annotations.
+
+---
+
+## [1.1.0] - 2026-11-30
+
+### Added
+- Added `protocol-sign-reconstruct` skill, `CONTRIBUTING.md`, Windows PowerShell guide, and initial GitHub Actions workflow.
+
+---
+
+## [1.0.0] - 2026-11-30
+
+### Added
+- Initial release with 4 core Mobile RE Agent Skills (`flutter-https-capture`, `android-frida-hook`, `so-jni-triage`, `ios-macho-re`), bilingual guides, `llms.txt`, and scenario MCP profiles.

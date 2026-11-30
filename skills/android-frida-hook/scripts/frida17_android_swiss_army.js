@@ -1,11 +1,18 @@
 /**
- * Frida 16 & Frida 17 Compatible Android Instrumentation Swiss-Army Template
+ * Frida 16 & Frida 17 Compatible Android Instrumentation Swiss-Army Script
  * Strictly uses NativePointer instance methods (zero removed `Memory.*` calls).
  *
- * Usage:
- *   frida -U -f com.example.app -l frida17_android_swiss_army.js
+ * Dual Mode:
+ *   1. Immediate Startup Recon + Auto-Hooks when loaded via `frida -U -f <pkg> -l frida17_android_swiss_army.js`
+ *   2. Interactive RPC / REPL exports (`rpc.exports.hookAllOverloads(...)`, `bypassProxyAndVpnChecks()`)
  */
 "use strict";
+
+// Optional declarative targets executed automatically on load:
+const AUTO_BYPASS_PROXY_AND_VPN = true;
+const AUTO_HOOK_TARGETS = [
+  // Example: { className: "okhttp3.CertificatePinner", methodName: "check", printStack: false }
+];
 
 function bytesToHex(javaByteArray) {
   if (!javaByteArray) return "null";
@@ -23,7 +30,6 @@ function findClassWithFallback(className, callback) {
       callback(Java.use(className));
       return;
     } catch (_) {
-      // Fallback: enumerate secondary DexClassLoaders / InMemoryDexClassLoaders
       let found = false;
       Java.enumerateClassLoaders({
         onMatch(loader) {
@@ -86,7 +92,12 @@ function bypassProxyAndVpnChecks() {
     const System = Java.use("java.lang.System");
     const getProp = System.getProperty.overload("java.lang.String");
     getProp.implementation = function (key) {
-      if (key === "http.proxyHost" || key === "http.proxyPort" || key === "https.proxyHost" || key === "https.proxyPort") {
+      if (
+        key === "http.proxyHost" ||
+        key === "http.proxyPort" ||
+        key === "https.proxyHost" ||
+        key === "https.proxyPort"
+      ) {
         console.log(`[ProxyBypass] Hid System.getProperty("${key}")`);
         return null;
       }
@@ -96,17 +107,45 @@ function bypassProxyAndVpnChecks() {
     const NetworkCapabilities = Java.use("android.net.NetworkCapabilities");
     const hasTransport = NetworkCapabilities.hasTransport.overload("int");
     hasTransport.implementation = function (transportType) {
-      // TRANSPORT_VPN == 4
       if (transportType === 4) {
         return false;
       }
       return hasTransport.call(this, transportType);
     };
-    console.log("[+] Installed System proxy & VPN capability diagnostic bypass");
+    console.log("[+] Installed System proxy & VPN capability bypass");
   });
 }
+
+function runStartupRecon() {
+  if (typeof Java === "undefined" || !Java.available) {
+    console.log(`[Recon] Native-only process PID=${Process.id} arch=${Process.arch}`);
+    return;
+  }
+  Java.perform(() => {
+    const ActivityThread = Java.use("android.app.ActivityThread");
+    const BuildVersion = Java.use("android.os.Build$VERSION");
+    const pkg = ActivityThread.currentPackageName();
+    const appLibs = Process.enumerateModules()
+      .filter((m) => m.path.startsWith("/data/"))
+      .map((m) => m.name);
+    console.log(
+      `[Recon] Attached PID=${Process.id} pkg=${pkg} SDK=${BuildVersion.SDK_INT.value} appSOs=[${appLibs.slice(0, 10).join(", ")}]`
+    );
+
+    if (AUTO_BYPASS_PROXY_AND_VPN) {
+      bypassProxyAndVpnChecks();
+    }
+    for (let i = 0; i < AUTO_HOOK_TARGETS.length; i++) {
+      const t = AUTO_HOOK_TARGETS[i];
+      hookAllOverloads(t.className, t.methodName, Boolean(t.printStack));
+    }
+  });
+}
+
+setImmediate(runStartupRecon);
 
 rpc.exports = {
   hookAllOverloads,
   bypassProxyAndVpnChecks,
+  runStartupRecon,
 };

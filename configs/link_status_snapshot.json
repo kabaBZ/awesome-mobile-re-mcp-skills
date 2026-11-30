@@ -1,0 +1,332 @@
+{
+  "checked_at": "2026-11-30T14:59:59Z",
+  "total_repositories": 54,
+  "healthy_count": 54,
+  "dead_count": 0,
+  "repositories": [
+    {
+      "repo": "Amz34/rekit",
+      "url": "https://github.com/Amz34/rekit",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "Borealin/ilspy-mcp-server",
+      "url": "https://github.com/Borealin/ilspy-mcp-server",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "Cy-S3c/BurpMCP-Ultra",
+      "url": "https://github.com/Cy-S3c/BurpMCP-Ultra",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "Cyreslab-AI/burpsuite-mcp-server",
+      "url": "https://github.com/Cyreslab-AI/burpsuite-mcp-server",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "Den-Sec/burp-mcp",
+      "url": "https://github.com/Den-Sec/burp-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "FYTJ/lldb-mcp-server",
+      "url": "https://github.com/FYTJ/lldb-mcp-server",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "FlashZ/adb-mcp",
+      "url": "https://github.com/FlashZ/adb-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "LaurieWired/GhidraMCP",
+      "url": "https://github.com/LaurieWired/GhidraMCP",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "MCPPhalanx/binaryninja-mcp",
+      "url": "https://github.com/MCPPhalanx/binaryninja-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "Masriyan/Claude-Code-CyberSecurity-Skill",
+      "url": "https://github.com/Masriyan/Claude-Code-CyberSecurity-Skill",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "PortSwigger/mcp-server",
+      "url": "https://github.com/PortSwigger/mcp-server",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "SecFathy/APktool-MCP",
+      "url": "https://github.com/SecFathy/APktool-MCP",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "WayneCui/wireshark_mcp",
+      "url": "https://github.com/WayneCui/wireshark_mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "ZeraTS/dnSpy-MCP",
+      "url": "https://github.com/ZeraTS/dnSpy-MCP",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "bethington/ghidra-mcp",
+      "url": "https://github.com/bethington/ghidra-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "bivex/x64dbgMCP-Reworked",
+      "url": "https://github.com/bivex/x64dbgMCP-Reworked",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "bromoket/x64dbg_mcp",
+      "url": "https://github.com/bromoket/x64dbg_mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "bx33661/wireshark-mcp",
+      "url": "https://github.com/bx33661/wireshark-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "crissyfield/super-trouper",
+      "url": "https://github.com/crissyfield/super-trouper",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "crowdere/Awesome-RE-MCP",
+      "url": "https://github.com/crowdere/Awesome-RE-MCP",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "cyproxio/mcp-for-security",
+      "url": "https://github.com/cyproxio/mcp-for-security",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "dPhoeniixx/dJEB_mcp_server",
+      "url": "https://github.com/dPhoeniixx/dJEB_mcp_server",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "dawnslab/jebmcp",
+      "url": "https://github.com/dawnslab/jebmcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "dnakov/frida-mcp",
+      "url": "https://github.com/dnakov/frida-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "doublegate/CyberChef-MCP",
+      "url": "https://github.com/doublegate/CyberChef-MCP",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "duty1g/x64dbg-mcp-server",
+      "url": "https://github.com/duty1g/x64dbg-mcp-server",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "fosdickio/binary_ninja_mcp",
+      "url": "https://github.com/fosdickio/binary_ninja_mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "fullread/DeepADB",
+      "url": "https://github.com/fullread/DeepADB",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "imj01y/trace-ui",
+      "url": "https://github.com/imj01y/trace-ui",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "joshuayoes/ios-simulator-mcp",
+      "url": "https://github.com/joshuayoes/ios-simulator-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "kd992102/rizin-mcp",
+      "url": "https://github.com/kd992102/rizin-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "majimboo/rexd-frida-mcp",
+      "url": "https://github.com/majimboo/rexd-frida-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "misslng/WebTraceView",
+      "url": "https://github.com/misslng/WebTraceView",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "mixelpixx/Wireshark-MCP",
+      "url": "https://github.com/mixelpixx/Wireshark-MCP",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "mobile-next/mobile-mcp",
+      "url": "https://github.com/mobile-next/mobile-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "monkeywave/frida-mobile-mcp",
+      "url": "https://github.com/monkeywave/frida-mobile-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "morluto/rea",
+      "url": "https://github.com/morluto/rea",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "mrexodia/ida-pro-mcp",
+      "url": "https://github.com/mrexodia/ida-pro-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "plur1bu5/mobsf-mcp",
+      "url": "https://github.com/plur1bu5/mobsf-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "radareorg/radare2-mcp",
+      "url": "https://github.com/radareorg/radare2-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "rizinorg/rizin-mcp",
+      "url": "https://github.com/rizinorg/rizin-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "sandbornm/angr_mcp",
+      "url": "https://github.com/sandbornm/angr_mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "snapspecter/mitmproxy-mcp",
+      "url": "https://github.com/snapspecter/mitmproxy-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "stass/lldb-mcp",
+      "url": "https://github.com/stass/lldb-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "symgraph/BinAssistMCP",
+      "url": "https://github.com/symgraph/BinAssistMCP",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "u33pk/mitmproxy-mcp",
+      "url": "https://github.com/u33pk/mitmproxy-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "usk6666/yorishiro-proxy",
+      "url": "https://github.com/usk6666/yorishiro-proxy",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "wshobson/agents",
+      "url": "https://github.com/wshobson/agents",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "xihan123/jebmcp",
+      "url": "https://github.com/xihan123/jebmcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "zhkl0228/unidbg",
+      "url": "https://github.com/zhkl0228/unidbg",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "zhuyansen/awesome-ai-reverse-engineering",
+      "url": "https://github.com/zhuyansen/awesome-ai-reverse-engineering",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "zinja-coder/apktool-mcp-server",
+      "url": "https://github.com/zinja-coder/apktool-mcp-server",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "zinja-coder/jadx-ai-mcp",
+      "url": "https://github.com/zinja-coder/jadx-ai-mcp",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "repo": "zinja-coder/jadx-mcp-server",
+      "url": "https://github.com/zinja-coder/jadx-mcp-server",
+      "status": 200,
+      "ok": true
+    }
+  ]
+}

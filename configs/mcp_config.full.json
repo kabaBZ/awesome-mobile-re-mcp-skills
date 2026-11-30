@@ -3,26 +3,31 @@
     "ida-pro-mcp": {
       "command": "uvx",
       "args": [
-        "ida-pro-mcp"
+        "--python",
+        "3.12",
+        "ida-pro-mcp==1.4.0"
       ]
     },
     "ghidra": {
       "command": "uvx",
       "args": [
+        "--python",
+        "3.12",
         "--from",
-        "git+https://github.com/LaurieWired/GhidraMCP",
+        "git+https://github.com/LaurieWired/GhidraMCP@1e980252087b2479a21b9ca6d82d5829538651a7",
         "ghidra-mcp",
         "--ghidra-server",
         "http://127.0.0.1:8080/"
       ]
     },
     "jadx-mcp-server": {
-      "command": "uv",
+      "command": "uvx",
       "args": [
-        "--directory",
-        "/PATH/TO/jadx_mcp_server",
-        "run",
-        "jadx_mcp.py"
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/zinja-coder/jadx-mcp-server@a8e5b7de4f7d7f9ef0ccea9d063631133105bd34",
+        "jadx_mcp_server"
       ]
     },
     "radare2": {
@@ -36,44 +41,50 @@
       "command": "npx",
       "args": [
         "-y",
-        "frida-mobile-mcp"
-      ],
-      "env": {
-        "FRIDA_DEVICE_ID": "YOUR_DEVICE_SERIAL"
-      }
+        "frida-mobile-mcp@0.7.3"
+      ]
     },
     "adb": {
-      "command": "adbmcp",
-      "args": [],
-      "env": {
-        "ADB_SERIAL": "YOUR_DEVICE_SERIAL"
-      }
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/FlashZ/adb-mcp@84533098932fb0a7c866e3f3b30a6da8d9311f90",
+        "adbmcp"
+      ]
     },
     "ios-simulator": {
       "command": "npx",
       "args": [
         "-y",
-        "ios-simulator-mcp"
+        "ios-simulator-mcp@2.2.1"
       ]
     },
     "lldb-mcp": {
-      "command": "python3",
+      "command": "uvx",
       "args": [
-        "/PATH/TO/lldb-mcp/lldb_mcp.py"
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/FYTJ/lldb-mcp-server@c9757dea2537c4a71af62c5c0485f65547d7c6c8",
+        "lldb-mcp-server"
       ]
     },
     "mitmproxy-mcp": {
       "command": "uvx",
       "args": [
-        "mitmproxy-mcp"
+        "--python",
+        "3.12",
+        "mitmproxy-mcp==0.6.1"
       ]
     },
-    "x64dbg": {
-      "type": "http",
-      "url": "http://localhost:9094/",
-      "headers": {
-        "Authorization": "Bearer YOUR_TOKEN_HERE"
-      }
+    "cyberchef": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "cyberchef-mcp@3.11.0"
+      ]
     }
   }
 }

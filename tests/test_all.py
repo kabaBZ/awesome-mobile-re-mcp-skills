@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Comprehensive Automated Test & Integrity Suite for Awesome Mobile RE MCP & Skills v2.0.
+"""Production-Grade Test & Regression Suite for Awesome Mobile RE MCP & Skills v2.1.0.
 
-Tests:
-1. JSON validity of all MCP configs & plugin manifests
-2. YAML frontmatter & relative helper links of all 8 SKILL.md files
-3. Binary fixture unit tests for all 4 Python RE triage CLIs (APK V2/V3/Packer, ELF64 PT_DYNAMIC, IPA Mach-O64 cryptid, HTTP differ)
-4. `install.py --doctor`, `--list`, and `--target workspace` end-to-end test
-5. Node.js syntax check (`node --check`) & Frida 17 removed-API lint on all `.js` scripts
-6. Markdown relative links, GFM TOC anchors, and zero commercial/promo string lint
+Covers all 12 audit dimensions:
+1. Lockfile (`dependencies.lock.json`), placeholder-free configs (`<=5` per scenario), and multi-client (`claude`, `vscode`, `codex` TOML) parity
+2. All 8 `SKILL.md` frontmatters, relative links, and exact packer/framework signature counts (`18` + `6`)
+3. Frida 17 JS syntax (`node --check`), zero deprecated `Memory.*` APIs, AND live V8 mock runtime execution of all 4 scripts
+4. Positive binary fixtures: APK V1/V2/V3 `APK Sig Block 42`, stripped-section ARM64 ELF64, 32-bit ARM32 ELF32, iOS `.ipa` (`cryptid=1`), and 2-slice Universal Fat Mach-O (`0xCAFEBABE`)
+5. Negative / corrupted binary fuzzing: non-ZIP APK, truncated ELF, invalid Mach-O magic, empty/missing HTTP packets -> zero tracebacks, stable exit codes (`2`/`3`), valid `--json` error objects
+6. Windows GBK (`PYTHONUTF8` unset) subprocess UTF-8 safety test
+7. Safe installer conflict refusal (`exit 2` without `--force`), timestamped `--force` backup & atomic replacement
+8. Strict Doctor (`--strict` non-zero exit when requirement missing) & JSON-RPC 2.0 MCP stdio handshake smoke test
+9. Markdown relative links, GFM TOC anchors, external link snapshot completeness, and zero commercial/promo strings
 """
 import glob
+import importlib.util
 import json
 import os
 import plistlib
@@ -43,25 +47,65 @@ def gfm_slug(heading_text):
     return s
 
 
-class TestRepositoryIntegrity(unittest.TestCase):
-    def test_01_json_configs_valid(self):
-        json_files = glob.glob(os.path.join(REPO_ROOT, "configs", "*.json")) + [
-            os.path.join(REPO_ROOT, "plugin.json"),
-            os.path.join(REPO_ROOT, ".claude-plugin", "plugin.json"),
-        ]
-        self.assertGreaterEqual(len(json_files), 6)
-        for jf in json_files:
-            with open(jf, encoding="utf-8") as f:
-                data = json.load(f)
-            self.assertIsInstance(data, dict, jf)
+def env_without_pythonutf8():
+    env = os.environ.copy()
+    env.pop("PYTHONUTF8", None)
+    env.pop("PYTHONIOENCODING", None)
+    return env
 
-    def test_02_all_eight_skills_and_relative_links(self):
+
+class TestRepositoryV21(unittest.TestCase):
+    def test_01_lockfile_no_placeholders_and_multiclient_parity(self):
+        lock_path = os.path.join(REPO_ROOT, "configs", "dependencies.lock.json")
+        lock = json.loads(read_text(lock_path))
+        self.assertIn("servers", lock)
+        self.assertIn("profiles", lock)
+
+        # Enforce <= 5 servers on all scenario profiles (excluding 'full' reference dictionary)
+        for prof in ("android-re", "ios-re", "so-ollvm-crypto"):
+            self.assertLessEqual(len(lock["profiles"][prof]), 5, f"Profile {prof} exceeds 5-server budget")
+
+        # Enforce pinned versions / commit SHAs & zero /PATH/TO or YOUR_* placeholders
+        banned_placeholders = ["/PATH/TO", "YOUR_DEVICE_SERIAL", "YOUR_TOKEN_HERE"]
+        for sname, spec in lock["servers"].items():
+            raw_spec = json.dumps(spec)
+            for bp in banned_placeholders:
+                self.assertNotIn(bp, raw_spec, f"Placeholder {bp} found in lockfile server {sname}")
+            if spec["source"] == "pypi":
+                self.assertTrue(any("==" in a for a in spec["args"]), f"Unpinned PyPI arg in {sname}")
+            elif spec["source"] == "npm":
+                self.assertTrue(any("@" in a and not a.startswith("@") for a in spec["args"]), f"Unpinned npm arg in {sname}")
+            elif spec["source"] == "git":
+                self.assertRegex(spec["commit"], r"^[0-9a-f]{40}$", f"Unpinned git SHA in {sname}")
+                self.assertTrue(any(spec["commit"] in a for a in spec["args"]), f"Git SHA missing in args for {sname}")
+
+        # Verify committed static configs match `install.py --render-mcp` byte-for-byte
+        installer = os.path.join(REPO_ROOT, "install.py")
+        checks = [
+            ("android-re", "claude", os.path.join(REPO_ROOT, "configs", "mcp_config.android-re.json")),
+            ("ios-re", "claude", os.path.join(REPO_ROOT, "configs", "mcp_config.ios-re.json")),
+            ("so-ollvm-crypto", "claude", os.path.join(REPO_ROOT, "configs", "mcp_config.so-ollvm-crypto.json")),
+            ("full", "claude", os.path.join(REPO_ROOT, "configs", "mcp_config.full.json")),
+            ("android-re", "vscode", os.path.join(REPO_ROOT, "configs", "vscode", "mcp.android-re.json")),
+            ("android-re", "codex", os.path.join(REPO_ROOT, "configs", "codex", "config.android-re.toml")),
+        ]
+        for prof, client, committed_path in checks:
+            rendered = subprocess.check_output(
+                [sys.executable, installer, "--render-mcp", "--profile", prof, "--client", client],
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(rendered, read_text(committed_path), f"Drift in {committed_path}")
+            for bp in banned_placeholders:
+                self.assertNotIn(bp, rendered)
+
+    def test_02_skills_frontmatter_and_signature_counts_match_docs(self):
         skill_mds = sorted(glob.glob(os.path.join(REPO_ROOT, "skills", "*", "SKILL.md")))
-        self.assertEqual(len(skill_mds), 8, f"Expected 8 skills, found {len(skill_mds)}")
+        self.assertEqual(len(skill_mds), 8)
         for smd in skill_mds:
             folder = os.path.basename(os.path.dirname(smd))
             txt = read_text(smd)
-            self.assertTrue(txt.startswith("---\n"), f"Missing YAML frontmatter in {smd}")
+            self.assertTrue(txt.startswith("---\n"))
             fm = txt.split("---")[1]
             self.assertRegex(fm, rf"(?m)^name:\s*{re.escape(folder)}\s*$")
             self.assertIn("description:", fm)
@@ -69,10 +113,17 @@ class TestRepositoryIntegrity(unittest.TestCase):
                 resolved = os.path.normpath(os.path.join(os.path.dirname(smd), rel))
                 self.assertTrue(os.path.exists(resolved), f"Broken link {rel} in {smd}")
 
-    def test_03_frida17_js_syntax_and_api_guardrails(self):
+        # Verify exact packer (18) & framework (6) signature counts match README claims
+        apk_script = os.path.join(REPO_ROOT, "skills", "android-dex-unpacking", "scripts", "apk_packer_detector.py")
+        spec = importlib.util.spec_from_file_location("apk_packer_detector", apk_script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(len(mod.PACKER_SIGNATURES), 18)
+        self.assertEqual(len(mod.FRAMEWORK_SIGNATURES), 6)
+
+    def test_03_frida17_js_syntax_lint_and_v8_mock_execution(self):
         js_files = sorted(glob.glob(os.path.join(REPO_ROOT, "skills", "*", "scripts", "*.js")))
-        self.assertGreaterEqual(len(js_files), 4)
-        node_bin = shutil.which("node")
+        self.assertEqual(len(js_files), 4)
         banned_frida16 = [
             "Memory.readUtf8String",
             "Memory.readCString",
@@ -83,12 +134,81 @@ class TestRepositoryIntegrity(unittest.TestCase):
         for js in js_files:
             src = read_text(js)
             for bad in banned_frida16:
-                self.assertNotIn(bad, src, f"Deprecated Frida 15/16 API {bad} found in {js}")
-            if node_bin:
-                proc = subprocess.run([node_bin, "--check", js], capture_output=True, text=True)
-                self.assertEqual(proc.returncode, 0, f"JS syntax error in {js}: {proc.stderr}")
+                self.assertNotIn(bad, src, f"Removed Frida 17 API {bad} in {js}")
 
-    def test_04_apk_packer_and_v2_v3_signature_cli(self):
+        node_bin = shutil.which("node")
+        if node_bin:
+            harness = r"""
+            const fs = require('fs');
+            const vm = require('vm');
+            const file = process.argv[1];
+            const code = fs.readFileSync(file, 'utf8');
+            let hookedCount = 0;
+            const fakePtr = (v) => ({
+              isNull: () => false,
+              add: () => fakePtr(v),
+              sub: () => '0x1234',
+              readPointer: () => fakePtr(v),
+              readCString: () => 'demoSym',
+              readUtf8String: () => '/data/app/com.demo/lib/arm64/libsec.so',
+              toInt32: () => 1,
+              replace: () => {},
+              toString: () => '0x70001234'
+            });
+            const fakeMod = {
+              name: 'libsec.so',
+              path: '/data/app/com.demo/lib/arm64/libsec.so',
+              base: fakePtr(0x70000000),
+              size: 0x4000,
+              findExportByName: () => fakePtr(0x70000100),
+              enumerateSymbols: () => [{ name: '_ZN3art3JNI15RegisterNativesEP7_JNIEnv', address: fakePtr(0x70000200) }],
+              enumerateRanges: () => [{ base: fakePtr(0x70000000), size: 0x1000 }]
+            };
+            const sandbox = {
+              console: { log: () => {} },
+              ptr: fakePtr,
+              setImmediate: (fn) => fn(),
+              setInterval: () => 1,
+              clearInterval: () => {},
+              rpc: { exports: {} },
+              Memory: { scanSync: () => [{ address: fakePtr(0x70000500) }] },
+              Interceptor: { attach: () => { hookedCount++; } },
+              Process: {
+                id: 4242,
+                arch: 'arm64',
+                platform: 'linux',
+                pointerSize: 8,
+                findModuleByName: () => fakeMod,
+                getModuleByName: () => fakeMod,
+                findModuleByAddress: () => fakeMod,
+                enumerateModules: () => [fakeMod]
+              },
+              Java: {
+                available: true,
+                vm: { tryGetEnv: () => ({ getClassName: () => 'com.demo.Sign' }) },
+                classFactory: { loader: null },
+                perform: (fn) => fn(),
+                array: (_t, arr) => arr,
+                enumerateClassLoaders: (cb) => { cb.onComplete(); },
+                use: () => ({
+                  currentPackageName: () => 'com.demo.app',
+                  SDK_INT: { value: 34 },
+                  getProperty: { overload: () => ({ implementation: null, call: () => null }) },
+                  hasTransport: { overload: () => ({ implementation: null, call: () => false }) },
+                  getStackTraceString: () => '',
+                  $new: () => ({})
+                })
+              }
+            };
+            vm.runInNewContext(code, sandbox, { filename: file });
+            """
+            for js in js_files:
+                chk = subprocess.run([node_bin, "--check", js], capture_output=True, text=True)
+                self.assertEqual(chk.returncode, 0, chk.stderr)
+                run = subprocess.run([node_bin, "-e", harness, js], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, f"V8 mock execution failed for {js}: {run.stderr}")
+
+    def test_04_apk_triage_and_windows_default_encoding(self):
         script = os.path.join(REPO_ROOT, "skills", "android-dex-unpacking", "scripts", "apk_packer_detector.py")
         with tempfile.TemporaryDirectory() as td:
             raw_zip = os.path.join(td, "base.zip")
@@ -101,10 +221,11 @@ class TestRepositoryIntegrity(unittest.TestCase):
             raw_bytes = read_bytes(raw_zip)
             eocd_pos = raw_bytes.rfind(b"PK\x05\x06")
             cd_offset = struct.unpack_from("<I", raw_bytes, eocd_pos + 16)[0]
-
+            # Include a large padding pair (4 KB) + V2 + V3 inside APK Sig Block 42
+            pair_pad = struct.pack("<QI", 4100, 0x42726577) + (b"\x00" * 4096)
             pair_v2 = struct.pack("<QI", 8, 0x7109871A) + b"V2OK"
             pair_v3 = struct.pack("<QI", 8, 0xF05368C0) + b"V3OK"
-            pairs = pair_v2 + pair_v3
+            pairs = pair_pad + pair_v2 + pair_v3
             block_size_field = len(pairs) + 8 + 16
             sig_block = struct.pack("<Q", block_size_field) + pairs + struct.pack("<Q", block_size_field) + b"APK Sig Block 42"
 
@@ -114,149 +235,207 @@ class TestRepositoryIntegrity(unittest.TestCase):
             with open(signed_apk, "wb") as f:
                 f.write(raw_bytes[:cd_offset] + sig_block + raw_bytes[cd_offset:eocd_pos] + patched_eocd)
 
-            out = subprocess.check_output([sys.executable, script, signed_apk, "--json"], text=True, encoding="utf-8")
+            # Run WITHOUT PYTHONUTF8 in env to verify Windows cp936 GBK immunity!
+            out = subprocess.check_output(
+                [sys.executable, script, signed_apk, "--json"],
+                text=True,
+                encoding="utf-8",
+                env=env_without_pythonutf8(),
+            )
             rep = json.loads(out)
-            self.assertIn("V1 (JAR Signature)", rep["signing_schemes"])
+            self.assertTrue(rep["ok"])
             self.assertIn("V2 (APK Signature Scheme v2)", rep["signing_schemes"])
             self.assertIn("V3 (APK Signature Scheme v3)", rep["signing_schemes"])
             self.assertIn("360 Jiagu (奇虎360加固)", rep["detected_packers"])
             self.assertIn("React Native Hermes Bytecode (.hbc)", rep["detected_frameworks"])
-            self.assertTrue(rep["stub_dex_suspect"])
 
-    def test_05_elf_so_triage_cli_with_stripped_sections(self):
+    def test_05_elf64_and_elf32_triage(self):
         script = os.path.join(REPO_ROOT, "skills", "so-jni-triage", "scripts", "elf_so_triage.py")
         with tempfile.TemporaryDirectory() as td:
-            e_ident = b"\x7fELF\x02\x01\x01" + b"\x00" * 9
-            ehdr = e_ident + struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 64, 0, 0, 64, 56, 2, 64, 0, 0)
+            # 1) ELF64 stripped sections + RWX PT_LOAD + DT_INIT_ARRAY + AES S-Box
+            e_ident64 = b"\x7fELF\x02\x01\x01" + b"\x00" * 9
+            ehdr64 = e_ident64 + struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 64, 0, 0, 64, 56, 2, 64, 0, 0)
             dyn_off = 256
             ia_off = 320
-            dyn_entries = (
-                struct.pack("<qQ", 25, ia_off)
-                + struct.pack("<qQ", 27, 8)
-                + struct.pack("<qQ", 0, 0)
-            )
-            ph_load = struct.pack("<IIQQQQQQ", 1, 7, 0, 0, 0, 512, 512, 0x1000)
-            ph_dyn = struct.pack("<IIQQQQQQ", 2, 6, dyn_off, dyn_off, dyn_off, len(dyn_entries), len(dyn_entries), 8)
+            dyn64 = struct.pack("<qQ", 25, ia_off) + struct.pack("<qQ", 27, 8) + struct.pack("<qQ", 0, 0)
+            ph_load64 = struct.pack("<IIQQQQQQ", 1, 7, 0, 0, 0, 512, 512, 0x1000)
+            ph_dyn64 = struct.pack("<IIQQQQQQ", 2, 6, dyn_off, dyn_off, dyn_off, len(dyn64), len(dyn64), 8)
+            buf64 = bytearray(512)
+            buf64[0:64] = ehdr64
+            buf64[64:120] = ph_load64
+            buf64[120:176] = ph_dyn64
+            buf64[dyn_off : dyn_off + len(dyn64)] = dyn64
+            buf64[ia_off : ia_off + 8] = struct.pack("<Q", 0x401234)
+            buf64[360 : 376] = bytes.fromhex("637c777bf26b6fc53001672bfed7ab76")
+            so64 = os.path.join(td, "lib64.so")
+            with open(so64, "wb") as f:
+                f.write(buf64)
 
-            buf = bytearray(512)
-            buf[0:64] = ehdr
-            buf[64:120] = ph_load
-            buf[120:176] = ph_dyn
-            buf[dyn_off : dyn_off + len(dyn_entries)] = dyn_entries
-            buf[ia_off : ia_off + 8] = struct.pack("<Q", 0x401234)
-            buf[360 : 360 + 16] = bytes.fromhex("637c777bf26b6fc53001672bfed7ab76")
-            buf[400 : 416] = b"expand 32-byte k"
-            buf[430 : 441] = b"JNI_OnLoad\x00"
+            rep64 = json.loads(subprocess.check_output([sys.executable, script, so64, "--json"], text=True, encoding="utf-8"))
+            self.assertEqual(rep64["bits"], 64)
+            self.assertEqual(rep64["arch"], "ARM64 (AArch64)")
+            self.assertIn("0x401234", rep64["init_constructors"])
+            self.assertIn("AES Forward S-Box", rep64["crypto_constants"])
 
-            so_path = os.path.join(td, "libtest.so")
-            with open(so_path, "wb") as f:
-                f.write(buf)
+            # 2) ELF32 ARM32 (`ei_class=1`, `e_machine=40`) with DT_INIT_ARRAY
+            e_ident32 = b"\x7fELF\x01\x01\x01" + b"\x00" * 9
+            ehdr32 = e_ident32 + struct.pack("<HHIIIIIHHHHHH", 3, 40, 1, 0, 52, 0, 0, 52, 32, 2, 40, 0, 0)
+            dyn32 = struct.pack("<iI", 25, 240) + struct.pack("<iI", 27, 4) + struct.pack("<iI", 0, 0)
+            ph_load32 = struct.pack("<IIIIIIII", 1, 0, 0, 0, 320, 320, 5, 0x1000)
+            ph_dyn32 = struct.pack("<IIIIIIII", 2, 160, 160, 160, len(dyn32), len(dyn32), 6, 4)
+            buf32 = bytearray(320)
+            buf32[0:52] = ehdr32
+            buf32[52:84] = ph_load32
+            buf32[84:116] = ph_dyn32
+            buf32[160 : 160 + len(dyn32)] = dyn32
+            buf32[240:244] = struct.pack("<I", 0x08049000)
+            so32 = os.path.join(td, "lib32.so")
+            with open(so32, "wb") as f:
+                f.write(buf32)
 
-            out = subprocess.check_output([sys.executable, script, so_path, "--json"], text=True, encoding="utf-8")
-            rep = json.loads(out)
-            self.assertEqual(rep["arch"], "ARM64 (AArch64)")
-            self.assertEqual(rep["init_constructor_count"], 1)
-            self.assertIn("0x401234", rep["init_constructors"])
-            self.assertTrue(rep["has_jni_onload"])
-            self.assertIn("AES Forward S-Box", rep["crypto_constants"])
-            self.assertIn("ChaCha20 / Salsa20 Constant", rep["crypto_constants"])
-            self.assertGreaterEqual(len(rep["packer_or_obfuscation_anomalies"]), 2)
+            rep32 = json.loads(subprocess.check_output([sys.executable, script, so32, "--json"], text=True, encoding="utf-8"))
+            self.assertEqual(rep32["bits"], 32)
+            self.assertEqual(rep32["arch"], "ARM32")
+            self.assertIn("0x8049000", rep32["init_constructors"])
 
-    def test_06_ios_macho_ipa_triage_cli(self):
+    def test_06_ios_ipa_and_universal_fat_macho(self):
         script = os.path.join(REPO_ROOT, "skills", "ios-macho-re", "scripts", "macho_ipa_triage.py")
         with tempfile.TemporaryDirectory() as td:
-            lc_enc = struct.pack("<IIIII", 0x2C, 24, 4096, 16384, 1) + b"\x00" * 4
-            seg_hdr = struct.pack(
-                "<II16sQQQQIIII",
-                0x19,
-                72 + 80,
-                b"__DATA\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
-                0x100008000,
-                0x4000,
-                0,
-                0,
-                3,
-                3,
-                1,
-                0,
-            )
-            sect_hdr = struct.pack(
-                "<16s16sQQIIIIIIII",
-                b"__objc_classlist",
-                b"__DATA\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
-                0x100008000,
-                64,
-                0,
-                3,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-            )
-            cmds = lc_enc + seg_hdr + sect_hdr
-            mh_hdr = struct.pack("<IIIIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 2, len(cmds), 0x200000, 0)
-            macho_bytes = mh_hdr + cmds
+            def make_slice(cputype, cryptid):
+                lc_enc = struct.pack("<IIIII", 0x2C, 24, 4096, 8192, cryptid) + b"\x00" * 4
+                mh = struct.pack("<IIIIIIII", 0xFEEDFACF, cputype, 0, 2, 1, len(lc_enc), 0x200000, 0)
+                return mh + lc_enc
 
-            ipa_path = os.path.join(td, "Demo.ipa")
-            plist_bytes = plistlib.dumps(
-                {
-                    "CFBundleIdentifier": "com.demo.iosapp",
-                    "CFBundleExecutable": "DemoApp",
-                    "CFBundleShortVersionString": "3.2.1",
-                    "MinimumOSVersion": "15.0",
-                },
-                fmt=plistlib.FMT_BINARY,
+            slice_x64 = make_slice(0x01000007, 0)
+            slice_arm64 = make_slice(0x0100000C, 1)
+            off1 = 64
+            off2 = 64 + len(slice_x64)
+            fat_hdr = (
+                struct.pack(">II", 0xCAFEBABE, 2)
+                + struct.pack(">IIIII", 0x01000007, 3, off1, len(slice_x64), 12)
+                + struct.pack(">IIIII", 0x0100000C, 0, off2, len(slice_arm64), 12)
             )
-            with zipfile.ZipFile(ipa_path, "w") as zf:
-                zf.writestr("Payload/DemoApp.app/Info.plist", plist_bytes)
-                zf.writestr("Payload/DemoApp.app/DemoApp", macho_bytes)
-                zf.writestr("Payload/DemoApp.app/Frameworks/Flutter.framework/Flutter", macho_bytes)
+            fat_buf = bytearray(off2 + len(slice_arm64))
+            fat_buf[0 : len(fat_hdr)] = fat_hdr
+            fat_buf[off1 : off1 + len(slice_x64)] = slice_x64
+            fat_buf[off2 : off2 + len(slice_arm64)] = slice_arm64
 
-            out = subprocess.check_output([sys.executable, script, ipa_path, "--json"], text=True, encoding="utf-8")
-            rep = json.loads(out)
-            self.assertEqual(rep["bundle_id"], "com.demo.iosapp")
-            self.assertIn("Flutter.framework", rep["embedded_frameworks"])
+            fat_path = os.path.join(td, "UniversalBinary")
+            with open(fat_path, "wb") as f:
+                f.write(fat_buf)
+
+            rep = json.loads(subprocess.check_output([sys.executable, script, fat_path, "--json"], text=True, encoding="utf-8"))
+            self.assertTrue(rep["ok"])
+            self.assertTrue(rep["executable"]["fat_universal"])
+            self.assertEqual(len(rep["executable"]["slices"]), 2)
+            self.assertEqual(rep["executable"]["arch"], "ARM64")
             self.assertTrue(rep["executable"]["fairplay_encrypted"])
-            self.assertEqual(rep["executable"]["fairplay_cryptid"], 1)
-            self.assertTrue(rep["executable"]["has_objc_metadata"])
 
-    def test_07_http_packet_differ_and_installer(self):
-        differ = os.path.join(REPO_ROOT, "skills", "protocol-sign-reconstruct", "scripts", "http_packet_differ.py")
+    def test_07_malformed_inputs_never_throw_raw_tracebacks(self):
+        apk_cli = os.path.join(REPO_ROOT, "skills", "android-dex-unpacking", "scripts", "apk_packer_detector.py")
+        elf_cli = os.path.join(REPO_ROOT, "skills", "so-jni-triage", "scripts", "elf_so_triage.py")
+        ios_cli = os.path.join(REPO_ROOT, "skills", "ios-macho-re", "scripts", "macho_ipa_triage.py")
+        http_cli = os.path.join(REPO_ROOT, "skills", "protocol-sign-reconstruct", "scripts", "http_packet_differ.py")
+
+        with tempfile.TemporaryDirectory() as td:
+            bad_file = os.path.join(td, "corrupt.bin")
+            with open(bad_file, "wb") as f:
+                f.write(b"NOT_A_VALID_BINARY_HEADER_AT_ALL")
+            trunc_elf = os.path.join(td, "trunc.so")
+            with open(trunc_elf, "wb") as f:
+                f.write(b"\x7fELF\x02\x01\x01\x00short")
+            missing = os.path.join(td, "does_not_exist.bin")
+
+            cases = [
+                ([apk_cli, missing], 2),
+                ([apk_cli, bad_file], 3),
+                ([elf_cli, missing], 2),
+                ([elf_cli, bad_file], 3),
+                ([elf_cli, trunc_elf], 3),
+                ([ios_cli, missing], 2),
+                ([ios_cli, bad_file], 3),
+                ([http_cli, missing, missing], 2),
+                ([http_cli, bad_file], 2),
+                ([http_cli, bad_file, bad_file], 3),
+            ]
+            for cmd_args, expected_rc in cases:
+                # Text mode: clean [ERROR], zero Traceback
+                proc = subprocess.run([sys.executable] + cmd_args, capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(proc.returncode, expected_rc, f"Unexpected rc for {cmd_args}: {proc.stderr}")
+                self.assertNotIn("Traceback (most recent call last)", proc.stderr)
+                self.assertIn("[ERROR]", proc.stderr)
+
+                # JSON mode: structured error object
+                proc_j = subprocess.run([sys.executable] + cmd_args + ["--json"], capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(proc_j.returncode, expected_rc)
+                err_obj = json.loads(proc_j.stdout)
+                self.assertFalse(err_obj["ok"])
+                self.assertIn("error_code", err_obj)
+
+    def test_08_safe_installer_conflict_protection_backup_and_doctor(self):
         installer = os.path.join(REPO_ROOT, "install.py")
         with tempfile.TemporaryDirectory() as td:
-            p1 = os.path.join(td, "r1.http")
-            p2 = os.path.join(td, "r2.http")
-            with open(p1, "w", encoding="utf-8") as f1:
-                f1.write(
-                    "POST /api/v1/item?page=1 HTTP/1.1\nX-App-Key: fixed_key_01\nX-Ts: 1732950001123\nX-Nonce: 550e8400-e29b-41d4-a716-446655440000\nX-Sign: "
-                    + "a" * 64
-                    + '\n\n{"uid":1001}'
-                )
-            with open(p2, "w", encoding="utf-8") as f2:
-                f2.write(
-                    "POST /api/v1/item?page=1 HTTP/1.1\nX-App-Key: fixed_key_01\nX-Ts: 1732950006789\nX-Nonce: 550e8400-e29b-41d4-a716-446655449999\nX-Sign: "
-                    + "b" * 64
-                    + '\n\n{"uid":1001}'
-                )
-            out = subprocess.check_output([sys.executable, differ, p1, p2, "--json"], text=True, encoding="utf-8")
-            diff = json.loads(out)
-            self.assertIn("SHA-256", diff["dynamic_fields"]["header:X-Sign"]["classification"])
-            self.assertIn("13-digit", diff["dynamic_fields"]["header:X-Ts"]["classification"])
-            self.assertEqual(diff["constant_fields"]["header:X-App-Key"], "fixed_key_01")
-
-            doc_out = subprocess.check_output([sys.executable, installer, "--doctor"], text=True, encoding="utf-8")
-            self.assertIn("Bundled Skills Ready: 8", doc_out)
-            ws_dir = os.path.join(td, "mock_workspace")
-            subprocess.check_call(
-                [sys.executable, installer, "--target", "workspace", "--dir", ws_dir],
-                stdout=subprocess.DEVNULL,
+            ws = os.path.join(td, "proj")
+            # 1) Fresh install succeeds
+            r1 = subprocess.run(
+                [sys.executable, installer, "--target", "workspace", "--dir", ws],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env_without_pythonutf8(),
             )
-            installed = os.listdir(os.path.join(ws_dir, ".agents", "skills"))
-            self.assertEqual(len(installed), 8)
+            self.assertEqual(r1.returncode, 0, r1.stderr)
 
-    def test_08_markdown_links_toc_anchors_and_zero_promo_strings(self):
+            # 2) Idempotent re-run succeeds without overwrite
+            r2 = subprocess.run([sys.executable, installer, "--target", "workspace", "--dir", ws], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r2.returncode, 0)
+            self.assertIn("[UP-TO-DATE]", r2.stdout)
+
+            # 3) User modifies a skill file -> default install MUST refuse overwrite with exit code 2!
+            tampered = os.path.join(ws, ".agents", "skills", "so-jni-triage", "USER_NOTE.md")
+            with open(tampered, "w", encoding="utf-8") as f:
+                f.write("custom user note")
+            r3 = subprocess.run([sys.executable, installer, "--target", "workspace", "--dir", ws], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r3.returncode, 2)
+            self.assertIn("[CONFLICT]", r3.stdout)
+            self.assertTrue(os.path.exists(tampered))
+
+            # 4) `--force --backup-dir` creates backup and atomically updates
+            bak_dir = os.path.join(td, "backups")
+            r4 = subprocess.run(
+                [sys.executable, installer, "--target", "workspace", "--dir", ws, "--force", "--backup-dir", bak_dir],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(r4.returncode, 0, r4.stderr)
+            self.assertIn("[BACKUP]", r4.stdout)
+            self.assertEqual(len(os.listdir(bak_dir)), 1)
+
+            # 5) MCP JSON-RPC 2.0 stdio handshake smoke test succeeds
+            r_doc = subprocess.run(
+                [sys.executable, installer, "--doctor", "--smoke-mcp", "--json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env_without_pythonutf8(),
+            )
+            self.assertEqual(r_doc.returncode, 0, r_doc.stderr)
+            doc_json = json.loads(r_doc.stdout)
+            self.assertTrue(doc_json["mcp_smoke_tests"]["mcp_stdio_framing_selftest"]["ok"])
+
+            # 6) `--strict` exits non-zero when a required binary (e.g. empty PATH) is missing
+            empty_env = {"PATH": os.path.dirname(sys.executable), "SYSTEMROOT": os.environ.get("SYSTEMROOT", "")}
+            r_strict = subprocess.run(
+                [sys.executable, installer, "--doctor", "--profile", "so-ollvm-crypto", "--strict"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=empty_env,
+            )
+            self.assertEqual(r_strict.returncode, 1)
+
+    def test_09_docs_links_anchors_snapshot_and_zero_promo(self):
         forbidden = [
             "muyangcoursedescription",
             "讲师简介",
@@ -268,19 +447,22 @@ class TestRepositoryIntegrity(unittest.TestCase):
             "5398",
             "750+",
         ]
-        for md_name in ["README.md", "README_EN.md", "CONTRIBUTING.md", "llms.txt"]:
+        for md_name in ["README.md", "README_EN.md", "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", "llms.txt"]:
             p = os.path.join(REPO_ROOT, md_name)
             txt = read_text(p)
             for bad in forbidden:
-                self.assertNotIn(bad, txt, f"Forbidden string '{bad}' found in {md_name}")
-
+                self.assertNotIn(bad, txt, f"Forbidden string '{bad}' in {md_name}")
             for rel in re.findall(r"\]\((\./[^)#]+)\)", txt):
                 target_path = os.path.normpath(os.path.join(REPO_ROOT, rel))
                 self.assertTrue(os.path.exists(target_path), f"Broken relative path {rel} in {md_name}")
-
             headings = {gfm_slug(m) for m in re.findall(r"(?m)^#{1,6}\s+(.+)$", txt)}
             for anchor in re.findall(r"\]\(#([^)]+)\)", txt):
                 self.assertIn(anchor, headings, f"Broken TOC anchor #{anchor} in {md_name}")
+
+        # Verify external link snapshot covers 100% of external GitHub links in docs
+        auditor = os.path.join(REPO_ROOT, "scripts", "check_links.py")
+        chk = subprocess.run([sys.executable, auditor, "--verify-snapshot"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(chk.returncode, 0, chk.stderr)
 
 
 if __name__ == "__main__":

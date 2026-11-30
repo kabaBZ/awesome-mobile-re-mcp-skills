@@ -1,6 +1,6 @@
-# Awesome Mobile Reverse Engineering MCP & Agent Skills (v2.0)
+# Awesome Mobile Reverse Engineering MCP & Agent Skills (v2.1.0)
 
-> 50+ live-verified Model Context Protocol (MCP) servers, field-tested pitfall matrices, 4 scenario-split MCP config profiles, `install.py --doctor` CLI diagnostics, and 8 production-grade Agent Skills (`SKILL.md` + zero-dependency Python/Frida 17 scripts) for Android and iOS Reverse Engineering. Maintained by Muyang (@muyang520).
+> 50+ live-verified Model Context Protocol (MCP) servers, `configs/dependencies.lock.json` version-locked multi-client config generator (`claude`, `vscode`, `codex`), `install.py --doctor --strict --smoke-mcp` CLI diagnostics, and 8 production-grade Agent Skills (`SKILL.md` + zero-dependency Python/Frida 17 scripts) for Android and iOS Reverse Engineering. Maintained by Muyang (@muyang520).
 
 ## Core Documentation & Installers
 

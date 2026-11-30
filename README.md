@@ -10,12 +10,13 @@
   <a href="./skills/">8 大原创逆向 Skills</a> ·
   <a href="./configs/">分场景 MCP 配置</a> ·
   <a href="./install.py">一键安装与 Doctor 自检</a> ·
+  <a href="./CHANGELOG.md">更新日志</a> ·
   <a href="./CONTRIBUTING.md">贡献指南</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml"><img src="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml/badge.svg" alt="Validate Skills & Configs" /></a>
-  <img src="https://img.shields.io/badge/Version-v2.0-2563EB?style=flat-square" alt="v2.0" />
+  <img src="https://img.shields.io/badge/Version-v2.1.0-2563EB?style=flat-square" alt="v2.1.0" />
   <img src="https://img.shields.io/badge/MCP%20Verified-50%2B%20Repos-0F172A?style=flat-square" alt="50+ Verified MCPs" />
   <img src="https://img.shields.io/badge/Agent%20Skills-8%20Domain%20SOPs%20%2B%20CLIs-10B981?style=flat-square" alt="8 Skills + CLIs" />
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/stargazers"><img src="https://img.shields.io/github/stars/muyang520/awesome-mobile-re-mcp-skills?style=flat-square&color=F59E0B" alt="GitHub Stars" /></a>
@@ -89,7 +90,7 @@ flowchart LR
 
 | # | Skill 名称 | 配套可执行脚本（`scripts/`） | 解决的核心痛点与工程能力 |
 | :---: | :--- | :--- | :--- |
-| **01** | **[`android-dex-unpacking`](./skills/android-dex-unpacking/SKILL.md)** | [`apk_packer_detector.py`](./skills/android-dex-unpacking/scripts/apk_packer_detector.py) | **0.2 秒 APK 查壳、签名块解析与脱壳分流**：二进制级解析 `APK Sig Block 42`（精准识别 V1/V2/V3/V3.1 签名），内置 18+ 商业加固壳与跨端框架指纹，按四代壳机制（整体落地、抹头、指令抽取 `nop`、`dex2c`/VMP）给出脱壳路径。 |
+| **01** | **[`android-dex-unpacking`](./skills/android-dex-unpacking/SKILL.md)** | [`apk_packer_detector.py`](./skills/android-dex-unpacking/scripts/apk_packer_detector.py) | **0.2 秒 APK 查壳、签名块解析与脱壳分流**：二进制级解析 `APK Sig Block 42`（精准识别 V1/V2/V3/V3.1 签名），内置 **18 类商业加固壳 + 6 类跨端框架（共 24 组指纹）**，按四代壳机制（整体落地、抹头、指令抽取 `nop`、`dex2c`/VMP）给出脱壳路径。 |
 | **02** | **[`flutter-https-capture`](./skills/flutter-https-capture/SKILL.md)** | [`frida17_flutter_boringssl_bypass.js`](./skills/flutter-https-capture/scripts/frida17_flutter_boringssl_bypass.js) | **Flutter 抓包三层诊断流**：强制前置排查 VPN/TUN 透明路由与 UDP `:443` QUIC 阻断；完整内置 `mitmproxy --emudhra` 四大硬边界（含 2026.10 系统 CA 吊销检查）、`reFlutter` 签名排错与 BoringSSL 延迟加载 Hook 脚本。 |
 | **03** | **[`android-frida-hook`](./skills/android-frida-hook/SKILL.md)** | [`frida17_android_swiss_army.js`](./skills/android-frida-hook/scripts/frida17_android_swiss_army.js) | **Frida 16/17 兼容安卓 Hook 规范**：彻底拦截已废弃的 `Memory.*` 崩溃调用；自动遍历混淆重载（`.overloads`）、安全 Hex 序列化 `byte[]` 密文、多 `DexClassLoader` 自动回退切换，以及 VPN/代理检测绕过模板。 |
 | **04** | **[`so-jni-triage`](./skills/so-jni-triage/SKILL.md)** | [`elf_so_triage.py`](./skills/so-jni-triage/scripts/elf_so_triage.py)<br>[`frida17_jni_and_init_tracer.js`](./skills/so-jni-triage/scripts/frida17_jni_and_init_tracer.js) | **安卓 Native SO 与 OLLVM 破局**：纯 Python 直接从 `PT_DYNAMIC` 解析被抹节表的加壳 SO（提取 `.init_array` 构造器、`JNI_OnLoad` 与 AES/SM4/SHA256/ChaCha20/TEA 常量）；2 秒打印 `RegisterNatives` 静态偏移；遇到平坦化立即引导切换 `Unidbg + trace-ui` 逆向污点追踪。 |
@@ -102,21 +103,34 @@ flowchart LR
 
 ## 二、一键安装与 `--doctor` 环境自检（Windows / macOS / Linux）
 
-本仓库根目录内置了零依赖跨平台脚本 [`install.py`](./install.py)，同时支持 **环境自检** 与 **多客户端一键分发**：
+本仓库根目录内置了零依赖跨平台安装与配置引擎 [`install.py`](./install.py)，采用 **SHA-256 校验防误删覆盖（默认拒绝覆盖本地已修改文件，`--force` 自动时间戳备份并原子替换）**，同时支持 **严格版环境门禁** 与 **多客户端锁版本 MCP 配置导出**：
 
 ```bash
 git clone https://github.com/muyang520/awesome-mobile-re-mcp-skills.git
 cd awesome-mobile-re-mcp-skills
 
-# 1. 一键诊断本机逆向与 MCP 工具链就绪状态（Python / uv / npx / adb / frida / jadx / mitmproxy / r2）
-python install.py --doctor
+# 1. 严格版工具链与 MCP 协议握手自检（校验退出码、Node/Python 最低版本、真机 Frida 版本对齐与 JSON-RPC 2.0 握手）
+python install.py --doctor --profile android-re --strict --smoke-mcp
 
-# 2. 按你的主力 AI 客户端一键安装全部 8 个 Skills（含配套 scripts/）
+# 2. 安全安装全部 8 个 Skills（含配套 scripts/；若本地已有修改默认保护不覆盖，强制升级加 --force 自动备份）
 python install.py --target antigravity                 # 安装为 Google Antigravity 全局插件
 python install.py --target claude                      # 安装到 Claude Code (~/.claude/skills/)
 python install.py --target workspace --dir /path/proj  # 安装到指定项目 (.agents/skills/，适配 Cursor / Windsurf / Codex)
-python install.py --target all                         # 同时安装到 Antigravity 与 Claude Code
+
+# 3. 基于 configs/dependencies.lock.json 导出多客户端无占位符配置（支持 --auto-device 自动注入当前连接手机序列号）
+python install.py --render-mcp --profile android-re --client claude --auto-device
+python install.py --render-mcp --profile android-re --client vscode --output .vscode/mcp.json
+python install.py --render-mcp --profile android-re --client codex --output ~/.codex/config.toml
 ```
+
+### 运行环境与上游版本兼容矩阵
+
+| 组件 / 依赖 | 最低 / 兼容版本要求 | 说明与注意事项 |
+| :--- | :--- | :--- |
+| **本地初筛脚本与安装器** | `Python 3.8 – 3.13`（Windows / macOS / Linux） | 100% 标准库实现，强制 UTF-8 输出（兼容中文 Windows 默认 GBK 终端），坏输入返回稳定退出码 `2`/`3` 与 `--json` 错误结构。 |
+| **Python 系 MCP（`uvx` 托管）** | `uv >= 0.4.0`（自动拉取隔离 `Python 3.12`） | 即使宿主机默认 Python 为 3.8，配置已显式锁定 `uvx --python 3.12` 与固定包版本 / 40 位 Commit SHA。 |
+| **Node 系 MCP（`npx` 托管）** | `Node.js >= 22.12`（启用 `cyberchef` 需 `>= 24.0`） | `frida-mobile-mcp@0.7.3` 要求 `>=22.12`；`cyberchef-mcp` 上游 `4.x` 锁死 Node 26，本仓已锁定兼容 LTS 的 `3.11.0`。 |
+| **伴随逆向宿主软件** | `IDA >= 8.3` · `Ghidra >= 12.1.4` · `Frida 16/17` · `mitmproxy >= 12.3.0` | `mitmproxy --emudhra` 需 `>= 12.3.0`；真机 `frida-server` 主版本号必须与宿主机对齐。 |
 
 <details>
 <summary>展开查看纯手动复制命令（Windows PowerShell / macOS / Linux）</summary>
@@ -155,7 +169,7 @@ mkdir -p ~/.claude/skills && cp -r awesome-mobile-re-mcp-skills/skills/* ~/.clau
 
 ## 四、50+ 逆向工程 MCP Server 精选与实测避坑矩阵
 
-> 全部 **52 个外部 GitHub 仓库**均已通过自动化脚本完成 `HTTP 200` 在线校验。新增 **传输方式** 与 **Token 开销** 评估列，助你精准控制上下文成本。
+> 全部外部 GitHub 仓库均由 [`scripts/check_links.py`](./scripts/check_links.py) 与定时巡检工作流 [`.github/workflows/link_audit.yml`](./.github/workflows/link_audit.yml) 核验并记录状态快照于 [`configs/link_status_snapshot.json`](./configs/link_status_snapshot.json)。新增 **传输方式** 与 **Token 开销** 评估列，助你精准控制上下文成本。
 
 ### 4.1 静态反编译与多语言字节码分析
 
@@ -164,7 +178,7 @@ mkdir -p ~/.claude/skills && cp -r awesome-mobile-re-mcp-skills/skills/* ~/.clau
 | **[mrexodia/ida-pro-mcp](https://github.com/mrexodia/ida-pro-mcp)** | IDA Pro (8.3 / 9.x) | `stdio/SSE` · 低 | **★ 移动端主力**：`.so` / `Mach-O` 伪代码、交叉引用、结构体标注与 IDAPython 执行。需对齐 IDA 内置 Python 与 `ida-pro-mcp --install` 环境。 | ⭐⭐⭐⭐⭐ |
 | **[zinja-coder/jadx-ai-mcp](https://github.com/zinja-coder/jadx-ai-mcp)** | JADX-GUI | `stdio` · 中 | **★ 安卓主力**：APK Java/Smali 实时检索与调用链追踪。需在 JADX 装 `.jar` 插件并用 `uv` 启动；超大包先搜特征串缩小范围。 | ⭐⭐⭐⭐⭐ |
 | **[dawnslab/jebmcp](https://github.com/dawnslab/jebmcp)** | JEB Pro | `stdio` · 低 | **★ 强混淆 DEX 利器**：JEB 对抗重度控制流混淆与异常表假指令往往优于 JADX。同赛道另有 **[xihan123/jebmcp](https://github.com/xihan123/jebmcp)** 与 **[dPhoeniixx/dJEB_mcp_server](https://github.com/dPhoeniixx/dJEB_mcp_server)**。 | ⭐⭐⭐⭐⭐ |
-| **[LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP)** | Ghidra | `stdio/HTTP` · 中 | 免费跨平台反编译（支持 `uvx` 免克隆启动）。分析大体积 `libflutter.so` 务必等右下角后台分析跑完再查交叉引用。增强分支见 **[bethington/ghidra-mcp](https://github.com/bethington/ghidra-mcp)**。 | ⭐⭐⭐⭐⭐ |
+| **[LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP)** | Ghidra (>=12.1.4) | `stdio/HTTP` · 中 | 免费跨平台反编译（本仓已锁固定 SHA 启动）。注意当前上游要求 **Ghidra `>= 12.1.4`**，且分析大体积 `libflutter.so` 务必等后台分析跑完再查交叉引用。增强分支见 **[bethington/ghidra-mcp](https://github.com/bethington/ghidra-mcp)**。 | ⭐⭐⭐⭐⭐ |
 | **[radareorg/radare2-mcp](https://github.com/radareorg/radare2-mcp)** | radare2 (`r2mcp`) | `stdio` · 极低 | 官方原生 C 实现（`r2pm -Uci r2mcp`），免开重型 GUI 极速搜 `svc #0` 机器码（`/x 010000d4`）、节表与导入导出表。 | ⭐⭐⭐⭐⭐ |
 | **[rizinorg/rizin-mcp](https://github.com/rizinorg/rizin-mcp)** | Rizin / RzGhidra | `stdio` · 低 | 官方 Rust 高性能实现；若需直接联动 Mandiant **`capa`** 识别二进制攻击/加密行为规则，推荐搭配 **[kd992102/rizin-mcp](https://github.com/kd992102/rizin-mcp)**。 | ⭐⭐⭐⭐ |
 | **[fosdickio/binary_ninja_mcp](https://github.com/fosdickio/binary_ninja_mcp)** | Binary Ninja | `stdio/HTTP` · 中 | 利用 MLIL/HLIL 中间表示做脚本化反混淆。备选：**[MCPPhalanx/binaryninja-mcp](https://github.com/MCPPhalanx/binaryninja-mcp)**、**[symgraph/BinAssistMCP](https://github.com/symgraph/BinAssistMCP)**。 | ⭐⭐⭐⭐ |
@@ -227,12 +241,12 @@ mkdir -p ~/.claude/skills && cp -r awesome-mobile-re-mcp-skills/skills/* ~/.clau
 
 ## 五、按场景拆分的 4 套一键 MCP 配置模板（`configs/`）
 
-**切忌把十几个 MCP 同时塞进一个配置文件！** 按当前分析目标从 [`./configs/`](./configs/) 复制对应精简配置即可：
+所有配置均由锁版本清单 [`configs/dependencies.lock.json`](./configs/dependencies.lock.json)（锁定 PyPI `==`、npm `@x.y.z` 与 40 位 Git Commit SHA，**零 `/PATH/TO` 占位符**）自动生成，且所有场景配置均严格遵循 **单会话 `<= 5` 个 MCP** 原则：
 
-1. **安卓逆向黄金 5 件套** 👉 [`configs/mcp_config.android-re.json`](./configs/mcp_config.android-re.json)（`jadx-ai-mcp` + `ida-pro-mcp` + `frida-mobile-mcp` + `adbmcp` + `mitmproxy-mcp`）
-2. **iOS 逆向黄金 6 件套** 👉 [`configs/mcp_config.ios-re.json`](./configs/mcp_config.ios-re.json)（`ida-pro-mcp` + `GhidraMCP` + `frida-mobile-mcp` + `lldb-mcp` + `ios-simulator-mcp` + `mitmproxy-mcp`）
-3. **重度 SO 混淆与密码学专攻 4 件套** 👉 [`configs/mcp_config.so-ollvm-crypto.json`](./configs/mcp_config.so-ollvm-crypto.json)（`ida-pro-mcp` + `r2mcp` + `frida-mobile-mcp` + `CyberChef-MCP`，建议再按需挂 `trace-ui`）
-4. **全量启动参数参考字典** 👉 [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
+1. **安卓逆向黄金 5 件套** 👉 [`configs/mcp_config.android-re.json`](./configs/mcp_config.android-re.json)（另附 [VS Code 格式](./configs/vscode/mcp.android-re.json) 与 [Codex TOML 格式](./configs/codex/config.android-re.toml)）
+2. **iOS 逆向黄金 5 件套** 👉 [`configs/mcp_config.ios-re.json`](./configs/mcp_config.ios-re.json)（`ida-pro-mcp` + `GhidraMCP` + `frida-mobile-mcp` + `lldb-mcp-server` + `mitmproxy-mcp`）
+3. **重度 SO 混淆与密码学专攻 4 件套** 👉 [`configs/mcp_config.so-ollvm-crypto.json`](./configs/mcp_config.so-ollvm-crypto.json)（`ida-pro-mcp` + `r2mcp` + `frida-mobile-mcp` + `cyberchef-mcp@3.11.0`，建议按需再挂 `trace-ui`）
+4. **全量锁版本启动参考字典** 👉 [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
 
 ---
 

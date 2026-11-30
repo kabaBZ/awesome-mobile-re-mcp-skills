@@ -1,0 +1,23 @@
+name: Weekly External Link Audit
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+jobs:
+  link-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit all external GitHub repository links
+        run: python3 scripts/check_links.py --report link_health_report.md
+      - name: Upload link health report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: external-link-health-report
+          path: link_health_report.md

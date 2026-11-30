@@ -1,0 +1,231 @@
+{
+  "schema_version": "1.0",
+  "locked_at": "2026-11-30",
+  "profiles": {
+    "android-re": [
+      "jadx-mcp-server",
+      "ida-pro-mcp",
+      "frida",
+      "adb",
+      "mitmproxy-mcp"
+    ],
+    "ios-re": [
+      "ida-pro-mcp",
+      "ghidra",
+      "frida",
+      "lldb-mcp",
+      "mitmproxy-mcp"
+    ],
+    "so-ollvm-crypto": [
+      "ida-pro-mcp",
+      "radare2",
+      "frida",
+      "cyberchef"
+    ],
+    "full": [
+      "ida-pro-mcp",
+      "ghidra",
+      "jadx-mcp-server",
+      "radare2",
+      "frida",
+      "adb",
+      "ios-simulator",
+      "lldb-mcp",
+      "mitmproxy-mcp",
+      "cyberchef"
+    ]
+  },
+  "servers": {
+    "ida-pro-mcp": {
+      "source": "pypi",
+      "package": "ida-pro-mcp",
+      "version": "1.4.0",
+      "repository": "https://github.com/mrexodia/ida-pro-mcp",
+      "commit": "13e480cb1198f923154b63669e8cb2faee5deaea",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "ida-pro-mcp==1.4.0"
+      ],
+      "requires": {
+        "uv": ">=0.4.0",
+        "python_managed": ">=3.11",
+        "companion": "IDA Pro >=8.3 with plugin installed (`ida-pro-mcp --install`)"
+      }
+    },
+    "ghidra": {
+      "source": "git",
+      "package": "ghidra-mcp",
+      "version": "2.0.0",
+      "repository": "https://github.com/LaurieWired/GhidraMCP",
+      "commit": "1e980252087b2479a21b9ca6d82d5829538651a7",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/LaurieWired/GhidraMCP@1e980252087b2479a21b9ca6d82d5829538651a7",
+        "ghidra-mcp",
+        "--ghidra-server",
+        "http://127.0.0.1:8080/"
+      ],
+      "requires": {
+        "uv": ">=0.4.0",
+        "python_managed": ">=3.10",
+        "companion": "Ghidra >=12.1.4 with GhidraMCP extension enabled on 127.0.0.1:8080"
+      }
+    },
+    "jadx-mcp-server": {
+      "source": "git",
+      "package": "jadx-mcp-server",
+      "version": "0.1.0",
+      "repository": "https://github.com/zinja-coder/jadx-mcp-server",
+      "companion_repo": "https://github.com/zinja-coder/jadx-ai-mcp",
+      "commit": "a8e5b7de4f7d7f9ef0ccea9d063631133105bd34",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/zinja-coder/jadx-mcp-server@a8e5b7de4f7d7f9ef0ccea9d063631133105bd34",
+        "jadx_mcp_server"
+      ],
+      "requires": {
+        "uv": ">=0.4.0",
+        "python_managed": ">=3.10",
+        "companion": "JADX-GUI running with jadx-ai-mcp plugin jar loaded"
+      }
+    },
+    "radare2": {
+      "source": "r2pm",
+      "package": "r2mcp",
+      "version": "git-07462fc",
+      "repository": "https://github.com/radareorg/radare2-mcp",
+      "commit": "07462fc003b069f57cce2d8b5923cf2ac5029bb5",
+      "transport": "stdio",
+      "command": "r2pm",
+      "args": [
+        "-r",
+        "r2mcp"
+      ],
+      "requires": {
+        "radare2": ">=5.9.0",
+        "companion": "Install once via `r2pm -Uci r2mcp`"
+      }
+    },
+    "frida": {
+      "source": "npm",
+      "package": "frida-mobile-mcp",
+      "version": "0.7.3",
+      "repository": "https://github.com/monkeywave/frida-mobile-mcp",
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "frida-mobile-mcp@0.7.3"
+      ],
+      "device_env_key": "FRIDA_DEVICE_ID",
+      "requires": {
+        "node": ">=22.12.0",
+        "frida": ">=16.0.0"
+      }
+    },
+    "adb": {
+      "source": "git",
+      "package": "adbmcp",
+      "version": "0.1.0",
+      "repository": "https://github.com/FlashZ/adb-mcp",
+      "commit": "84533098932fb0a7c866e3f3b30a6da8d9311f90",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/FlashZ/adb-mcp@84533098932fb0a7c866e3f3b30a6da8d9311f90",
+        "adbmcp"
+      ],
+      "device_env_key": "ADB_SERIAL",
+      "requires": {
+        "uv": ">=0.4.0",
+        "adb": ">=1.0.40",
+        "python_managed": ">=3.10"
+      }
+    },
+    "ios-simulator": {
+      "source": "npm",
+      "package": "ios-simulator-mcp",
+      "version": "2.2.1",
+      "repository": "https://github.com/joshuayoes/ios-simulator-mcp",
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "ios-simulator-mcp@2.2.1"
+      ],
+      "requires": {
+        "node": ">=20.0.0",
+        "companion": "macOS Xcode `xcrun simctl`"
+      }
+    },
+    "lldb-mcp": {
+      "source": "git",
+      "package": "lldb-mcp-server",
+      "version": "0.3.0",
+      "repository": "https://github.com/FYTJ/lldb-mcp-server",
+      "commit": "c9757dea2537c4a71af62c5c0485f65547d7c6c8",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "--from",
+        "git+https://github.com/FYTJ/lldb-mcp-server@c9757dea2537c4a71af62c5c0485f65547d7c6c8",
+        "lldb-mcp-server"
+      ],
+      "requires": {
+        "uv": ">=0.4.0",
+        "python_managed": ">=3.10",
+        "companion": "LLDB installed on PATH"
+      }
+    },
+    "mitmproxy-mcp": {
+      "source": "pypi",
+      "package": "mitmproxy-mcp",
+      "version": "0.6.1",
+      "repository": "https://github.com/snapspecter/mitmproxy-mcp",
+      "commit": "919bf0f4d792e80eda780e2f27ca9f5cb48e1817",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "mitmproxy-mcp==0.6.1"
+      ],
+      "requires": {
+        "uv": ">=0.4.0",
+        "mitmproxy": ">=10.0.0",
+        "python_managed": ">=3.12,<3.14"
+      }
+    },
+    "cyberchef": {
+      "source": "npm",
+      "package": "cyberchef-mcp",
+      "version": "3.11.0",
+      "repository": "https://github.com/doublegate/CyberChef-MCP",
+      "transport": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "cyberchef-mcp@3.11.0"
+      ],
+      "requires": {
+        "node": ">=24.0.0"
+      }
+    }
+  }
+}

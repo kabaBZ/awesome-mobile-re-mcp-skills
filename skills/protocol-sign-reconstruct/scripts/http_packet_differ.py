@@ -1,29 +1,54 @@
 #!/usr/bin/env python3
 """Differential HTTP Packet Analyzer for Mobile API Signature Reconstruction.
 
-Compares 2+ raw HTTP request files (or JSON key-value snapshots) to isolate
-static constants, timestamps, nonces, and candidate signature/encrypted fields.
+Compares 2+ raw HTTP request files to isolate static constants, timestamps,
+nonces, and candidate signature/encrypted fields.
 
 Usage:
     python http_packet_differ.py req1.http req2.http [req3.http] [--json]
+
+Exit Codes:
+    0 - Packets compared successfully
+    2 - Missing input file or fewer than 2 packets provided
+    3 - Empty or unparseable HTTP capture file
 """
 import argparse
 import base64
 import json
+import os
 import re
+import sys
 import urllib.parse
+
+
+def _configure_utf8_stdio():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
 
 HEX_RE = re.compile(r"^[0-9a-fA-F]+$")
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
+class TriageError(Exception):
+    def __init__(self, code, message, exit_code=2):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.exit_code = exit_code
 
 
 def classify_value(val):
     v = str(val).strip()
     if not v:
         return "empty"
-    if v.isdigit() and len(v) == 10 and v.startswith(("16", "17", "18")):
+    if v.isdigit() and len(v) == 10 and v.startswith(("16", "17", "18", "19")):
         return "timestamp_unix_sec (10-digit)"
-    if v.isdigit() and len(v) == 13 and v.startswith(("16", "17", "18")):
+    if v.isdigit() and len(v) == 13 and v.startswith(("16", "17", "18", "19")):
         return "timestamp_unix_ms (13-digit)"
     if UUID_RE.match(v):
         return "uuid_v4_nonce"
@@ -50,15 +75,18 @@ def classify_value(val):
     return "string_or_custom"
 
 
-def parse_raw_http(text):
+def parse_raw_http(text, source_name="<input>"):
     lines = text.strip().splitlines()
     if not lines:
-        return {"headers": {}, "query": {}, "body": {}}
+        raise TriageError("EMPTY_HTTP_PACKET", f"HTTP capture file is empty: {source_name}", exit_code=3)
 
     first = lines[0].strip()
-    query = {}
     parts = first.split()
-    if len(parts) >= 2 and "?" in parts[1]:
+    if len(parts) < 2 or not (parts[1].startswith("/") or parts[1].startswith("http")):
+        raise TriageError("INVALID_HTTP_REQUEST_LINE", f"Malformed HTTP request line in {source_name}: {first[:60]}", exit_code=3)
+
+    query = {}
+    if "?" in parts[1]:
         qs = parts[1].split("?", 1)[1]
         query = {k: v[0] for k, v in urllib.parse.parse_qs(qs, keep_blank_values=True).items()}
 
@@ -79,7 +107,12 @@ def parse_raw_http(text):
         try:
             obj = json.loads(raw_body)
             if isinstance(obj, dict):
-                body = {f"json:{k}": json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else str(v) for k, v in obj.items()}
+                body = {
+                    f"json:{k}": json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else str(v)
+                    for k, v in obj.items()
+                }
+            else:
+                body["body:json"] = json.dumps(obj, ensure_ascii=False)
         except Exception:
             if "=" in raw_body:
                 body = {f"form:{k}": v[0] for k, v in urllib.parse.parse_qs(raw_body, keep_blank_values=True).items()}
@@ -110,6 +143,7 @@ def diff_packets(parsed_list):
             }
 
     return {
+        "ok": True,
         "packet_count": len(parsed_list),
         "dynamic_field_count": len(dynamic_fields),
         "constant_field_count": len(constant_fields),
@@ -119,19 +153,30 @@ def diff_packets(parsed_list):
 
 
 def main():
+    _configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Diff 2+ captured HTTP requests to isolate signature & nonce fields.")
-    parser.add_argument("packets", nargs="+", help="2 or more raw HTTP request files")
+    parser.add_argument("packets", nargs="*", help="2 or more raw HTTP request files")
     parser.add_argument("--json", action="store_true", help="Output JSON")
     args = parser.parse_args()
 
-    if len(args.packets) < 2:
-        raise SystemExit("Provide at least 2 HTTP request files to compare.")
+    try:
+        if len(args.packets) < 2:
+            raise TriageError("INSUFFICIENT_PACKETS", "Provide at least 2 HTTP request files to compare.", exit_code=2)
 
-    parsed = []
-    for p in args.packets:
-        with open(p, encoding="utf-8") as f:
-            parsed.append(parse_raw_http(f.read()))
-    res = diff_packets(parsed)
+        parsed = []
+        for p in args.packets:
+            if not os.path.isfile(p):
+                raise TriageError("FILE_NOT_FOUND", f"HTTP packet file not found: {p}", exit_code=2)
+            with open(p, "r", encoding="utf-8", errors="replace") as f:
+                parsed.append(parse_raw_http(f.read(), p))
+        res = diff_packets(parsed)
+    except TriageError as err:
+        if args.json:
+            print(json.dumps({"ok": False, "error_code": err.code, "error": err.message}, ensure_ascii=False, indent=2))
+        else:
+            print(f"[ERROR] ({err.code}) {err.message}", file=sys.stderr)
+        raise SystemExit(err.exit_code)
+
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return
