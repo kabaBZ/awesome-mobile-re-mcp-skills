@@ -1024,6 +1024,111 @@ class TestRepositoryV22(unittest.TestCase):
             bad_json = run_bus("validate", "--root", root, expected_code=2)
             self.assertEqual(bad_json["error_code"], "bad_event_json")
 
+    def test_15_v22_audit_hardening_regressions(self):
+        # 1. plugin.json suggestedPrompts must stay <= 3 so Antigravity UI does not drop items
+        root_manifest = json.loads(read_text(os.path.join(REPO_ROOT, "plugin.json")))
+        self.assertLessEqual(len(root_manifest.get("suggestedPrompts", [])), 3)
+
+        # 2. install.py strict `>` version range, Apple UDID detection, and iOS --auto-device isolation
+        module_path = os.path.join(REPO_ROOT, "install.py")
+        spec = importlib.util.spec_from_file_location("installer_v22_regressions", module_path)
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+
+        gt_range = installer.parse_version_range(">3.8.0")
+        self.assertFalse(installer.check_version_constraint((3, 8, 0), gt_range))
+        self.assertTrue(installer.check_version_constraint((3, 8, 1), gt_range))
+        self.assertEqual(installer.format_version_constraint(gt_range), ">3.8.0")
+
+        renamed_ios = {"id": "00008120-001A2B3C4D5E6F70", "type": "usb", "name": "沐阳测试机"}
+        self.assertEqual(installer._classify_frida_device(renamed_ios, set()), "ios")
+
+        with mock.patch.object(installer, "detect_connected_adb_devices", return_value=["emulator-5554"]):
+            with mock.patch.object(installer, "detect_connected_ios_frida_devices", return_value=[]):
+                ios_cfg = json.loads(installer.render_mcp_config(profile="ios-auto-re", client="claude", auto_device=True))
+                self.assertNotIn("env", ios_cfg["mcpServers"]["frida"])
+
+            with mock.patch.object(
+                installer,
+                "detect_connected_ios_frida_devices",
+                return_value=["00008120-001A2B3C4D5E6F70"],
+            ):
+                ios_cfg_usb = json.loads(
+                    installer.render_mcp_config(profile="ios-auto-re", client="claude", auto_device=True)
+                )
+                self.assertEqual(
+                    ios_cfg_usb["mcpServers"]["frida"]["env"]["FRIDA_DEVICE_ID"],
+                    "00008120-001A2B3C4D5E6F70",
+                )
+
+        # 3. evidence_bus rejects deleted target.apk, hollow empty stages, and relative path traversal
+        bus = os.path.join(
+            REPO_ROOT,
+            "skills",
+            "mobile-auto-re-orchestrator",
+            "scripts",
+            "evidence_bus.py",
+        )
+        with tempfile.TemporaryDirectory() as td:
+            apk = os.path.join(td, "real.apk")
+            with open(apk, "wb") as f:
+                f.write(b"PK\x03\x04apk-bytes")
+            case_dir = os.path.join(td, "case-hardened")
+            subprocess.check_call([sys.executable, bus, "init", "--root", case_dir, "--target", apk], stdout=subprocess.DEVNULL)
+            os.remove(apk)
+            for st in ("artifact", "screen", "traffic", "static", "dynamic"):
+                subprocess.check_call(
+                    [sys.executable, bus, "append", "--root", case_dir, "--stage", st, "--correlation-id", "c1"],
+                    stdout=subprocess.DEVNULL,
+                )
+            subprocess.check_call(
+                [
+                    sys.executable,
+                    bus,
+                    "append",
+                    "--root",
+                    case_dir,
+                    "--stage",
+                    "verification",
+                    "--correlation-id",
+                    "c1",
+                    "--data",
+                    "expected=ok",
+                    "--data",
+                    "actual=ok",
+                ],
+                stdout=subprocess.DEVNULL,
+            )
+            res = subprocess.run([sys.executable, bus, "validate", "--root", case_dir], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res.returncode, 1)
+            payload = json.loads(res.stdout)
+            self.assertFalse(payload["complete"])
+            codes = {e["code"] for e in payload["errors"]}
+            self.assertIn("missing_target_file", codes)
+            self.assertIn("empty_evidence_event", codes)
+
+            # Path traversal check inside events.jsonl
+            case_esc = os.path.join(td, "case-escape")
+            subprocess.check_call([sys.executable, bus, "init", "--root", case_esc], stdout=subprocess.DEVNULL)
+            outside = os.path.join(td, "secret.txt")
+            with open(outside, "wb") as f:
+                f.write(b"outside")
+            ev = {
+                "event_id": "evt-000001",
+                "recorded_at": "2026-12-01T00:00:00.000Z",
+                "stage": "screen",
+                "kind": "screenshot",
+                "correlation_id": "c1",
+                "summary": "escape attempt",
+                "data": {"note": "x"},
+                "file": {"name": "secret.txt", "path": "../secret.txt", "sha256": "0" * 64, "size": 7, "ingested": True},
+            }
+            with open(os.path.join(case_esc, "events.jsonl"), "w", encoding="utf-8") as f:
+                f.write(json.dumps(ev) + "\n")
+            res_esc = subprocess.run([sys.executable, bus, "validate", "--root", case_esc], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res_esc.returncode, 1)
+            self.assertIn("path_escape", {e["code"] for e in json.loads(res_esc.stdout)["errors"]})
+
     def test_09_docs_links_anchors_snapshot_and_zero_promo(self):
         forbidden = [
             "muyangcoursedescription",

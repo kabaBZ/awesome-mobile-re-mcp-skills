@@ -306,14 +306,31 @@ def command_append(args):
     return {"ok": True, "event": event, "index_file": layout["events"]}
 
 
+def has_substantive_payload(event):
+    if isinstance(event.get("file"), dict) and event["file"].get("path"):
+        return True
+    data = event.get("data")
+    if isinstance(data, dict):
+        for value in data.values():
+            if value is not None and str(value).strip():
+                return True
+    return False
+
+
 def resolve_recorded_file(layout, event):
     file_record = event.get("file")
     if not isinstance(file_record, dict) or not file_record.get("path"):
-        return None
+        return None, None
     recorded = str(file_record["path"])
-    if not os.path.isabs(recorded):
-        recorded = os.path.join(layout["root"], recorded)
-    return os.path.abspath(recorded)
+    is_relative = not os.path.isabs(recorded)
+    resolved = os.path.abspath(os.path.join(layout["root"], recorded) if is_relative else recorded)
+    if file_record.get("ingested") or is_relative:
+        try:
+            if os.path.commonpath([layout["root"], resolved]) != layout["root"]:
+                return None, "path_escape"
+        except ValueError:
+            return None, "path_escape"
+    return resolved, None
 
 
 def verification_passed(event):
@@ -339,6 +356,41 @@ def validate_case(root):
 
     if not events:
         errors.append({"code": "no_events", "message": "The evidence bus has no events"})
+
+    target_record = case.get("target")
+    if isinstance(target_record, dict) and target_record.get("path"):
+        target_path = os.path.abspath(str(target_record["path"]))
+        if not os.path.isfile(target_path):
+            errors.append(
+                {
+                    "code": "missing_target_file",
+                    "message": "Case manifest target artifact is missing",
+                    "path": target_path,
+                }
+            )
+        else:
+            expected_size = target_record.get("size")
+            actual_size = os.path.getsize(target_path)
+            if expected_size is not None and actual_size != expected_size:
+                errors.append(
+                    {
+                        "code": "target_size_mismatch",
+                        "message": "Case manifest target artifact size changed",
+                        "expected_size": expected_size,
+                        "actual_size": actual_size,
+                    }
+                )
+            expected_target_hash = str(target_record.get("sha256", ""))
+            actual_target_hash = sha256_file(target_path)
+            if expected_target_hash and actual_target_hash != expected_target_hash:
+                errors.append(
+                    {
+                        "code": "target_sha256_mismatch",
+                        "message": "Case manifest target artifact hash changed",
+                        "expected_sha256": expected_target_hash,
+                        "actual_sha256": actual_target_hash,
+                    }
+                )
 
     for index, event in enumerate(events, 1):
         event_id = str(event.get("event_id", ""))
@@ -376,6 +428,16 @@ def validate_case(root):
         elif stage in CORRELATED_STAGES:
             correlation_stages.setdefault(correlation_id, set()).add(stage)
 
+        if stage in REQUIRED_STAGES and not has_substantive_payload(event):
+            errors.append(
+                {
+                    "code": "empty_evidence_event",
+                    "event_id": event_id,
+                    "stage": stage,
+                    "message": "Evidence event must include either a recorded file or non-empty metadata",
+                }
+            )
+
         if stage == "verification":
             data = event.get("data")
             if not isinstance(data, dict) or "expected" not in data or "actual" not in data:
@@ -389,7 +451,16 @@ def validate_case(root):
 
         file_record = event.get("file")
         if file_record:
-            resolved = resolve_recorded_file(layout, event)
+            resolved, resolve_err = resolve_recorded_file(layout, event)
+            if resolve_err == "path_escape":
+                errors.append(
+                    {
+                        "code": "path_escape",
+                        "event_id": event_id,
+                        "message": "Relative or ingested evidence file escapes the case root directory",
+                    }
+                )
+                continue
             if not resolved or not os.path.isfile(resolved):
                 errors.append(
                     {
@@ -399,6 +470,18 @@ def validate_case(root):
                     }
                 )
                 continue
+            expected_size = file_record.get("size")
+            actual_size = os.path.getsize(resolved)
+            if expected_size is not None and actual_size != expected_size:
+                errors.append(
+                    {
+                        "code": "size_mismatch",
+                        "event_id": event_id,
+                        "message": "Evidence file size changed",
+                        "expected_size": expected_size,
+                        "actual_size": actual_size,
+                    }
+                )
             actual_hash = sha256_file(resolved)
             expected_hash = str(file_record.get("sha256", ""))
             if actual_hash != expected_hash:

@@ -18,6 +18,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Agent Surface and Docs**: The Skill catalog expands from 8 to 9, adds real-device screen/action orchestration, documents the human checkpoint for login/OTP/CAPTCHA/payment/destructive actions, and clarifies that only a validated evidence chain can end in a "reconstructed" claim.
 - **Complete iOS Auto-RE Flow**: The orchestrator now links a full iOS reference covering FairPlay checks for the main executable and embedded frameworks, structured device/process baseline, Certificate Trust Settings, NSURLSession/AFNetworking/Alamofire pinning triage, Objective-C/Swift and LLDB ground truth, exact verification, and the macOS-versus-static-only platform boundary. Claude, VS Code, and Codex iOS Auto-RE configs share the same five-server profile.
 - **Device Documentation**: README and README_EN now show realistic Android preflight output and the structured JSON shapes returned by ADB/Frida MCP tools.
+- **Evidence Bus & Installer Hardening**: `evidence_bus.py validate` now verifies `case.json` `target` existence/size/SHA-256, rejects hollow events lacking both `--file` and non-empty `--data`, checks file sizes, and blocks relative/ingested path escapes outside the case root. `install.py` now isolates `--auto-device` between Android ADB and iOS Frida UDIDs, fixes strict `>` semver range checks, adds Apple UDID format detection for renamed iPhones, and trims `plugin.json` `suggestedPrompts` to the 3-item UI limit.
+- **Visual & Release Alignment**: Updated `assets/architecture.jpg` to reflect `v2.2` and all 9 skills, synchronized GitHub repository metadata, and published the official `v2.2.0` GitHub Release.
 
 ---
 

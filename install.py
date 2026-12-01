@@ -68,7 +68,7 @@ def parse_version_range(spec):
     """Parse the simple comma-separated semver constraints used by the lockfile."""
     if not spec:
         return None
-    constraint = {"min": None, "max": None, "max_inclusive": False, "raw": spec}
+    constraint = {"min": None, "min_inclusive": True, "max": None, "max_inclusive": False, "raw": spec}
     for part in re.split(r"\s*,\s*", spec.strip()):
         if not part:
             continue
@@ -78,16 +78,24 @@ def parse_version_range(spec):
         op, version = m.groups()
         parsed = parse_semver(version)
         if op in (">=", ">"):
+            inc = op == ">="
             if constraint["min"] is None or parsed > constraint["min"]:
                 constraint["min"] = parsed
+                constraint["min_inclusive"] = inc
+            elif parsed == constraint["min"] and not inc:
+                constraint["min_inclusive"] = False
         elif op == "==":
             constraint["min"] = parsed
+            constraint["min_inclusive"] = True
             constraint["max"] = parsed
             constraint["max_inclusive"] = True
         else:
+            inc = op == "<="
             if constraint["max"] is None or parsed < constraint["max"]:
                 constraint["max"] = parsed
-                constraint["max_inclusive"] = op == "<="
+                constraint["max_inclusive"] = inc
+            elif parsed == constraint["max"] and not inc:
+                constraint["max_inclusive"] = False
     return constraint
 
 
@@ -96,8 +104,12 @@ def check_version_constraint(actual_tuple, constraint):
         return False
     if not constraint:
         return True
-    if constraint.get("min") is not None and actual_tuple < constraint["min"]:
-        return False
+    min_ver = constraint.get("min")
+    if min_ver is not None:
+        if actual_tuple < min_ver:
+            return False
+        if actual_tuple == min_ver and not constraint.get("min_inclusive", True):
+            return False
     max_ver = constraint.get("max")
     if max_ver is not None:
         if actual_tuple > max_ver:
@@ -108,17 +120,26 @@ def check_version_constraint(actual_tuple, constraint):
 
 
 def combine_version_constraints(constraints):
-    combined = {"min": None, "max": None, "max_inclusive": False, "raw": ""}
+    combined = {"min": None, "min_inclusive": True, "max": None, "max_inclusive": False, "raw": ""}
     raw_parts = []
     for constraint in constraints:
         if not constraint:
             continue
         raw_parts.append(constraint["raw"])
-        if constraint.get("min") is not None and (combined["min"] is None or constraint["min"] > combined["min"]):
-            combined["min"] = constraint["min"]
-        if constraint.get("max") is not None and (combined["max"] is None or constraint["max"] < combined["max"]):
-            combined["max"] = constraint["max"]
-            combined["max_inclusive"] = constraint.get("max_inclusive", False)
+        c_min = constraint.get("min")
+        if c_min is not None:
+            if combined["min"] is None or c_min > combined["min"]:
+                combined["min"] = c_min
+                combined["min_inclusive"] = constraint.get("min_inclusive", True)
+            elif c_min == combined["min"] and not constraint.get("min_inclusive", True):
+                combined["min_inclusive"] = False
+        c_max = constraint.get("max")
+        if c_max is not None:
+            if combined["max"] is None or c_max < combined["max"]:
+                combined["max"] = c_max
+                combined["max_inclusive"] = constraint.get("max_inclusive", False)
+            elif c_max == combined["max"] and not constraint.get("max_inclusive", False):
+                combined["max_inclusive"] = False
     combined["raw"] = ", ".join(raw_parts)
     return combined
 
@@ -132,7 +153,8 @@ def format_version_constraint(constraint):
         return "presence"
     parts = []
     if constraint.get("min") is not None:
-        parts.append(f">={format_version_tuple(constraint['min'])}")
+        op = ">=" if constraint.get("min_inclusive", True) else ">"
+        parts.append(f"{op}{format_version_tuple(constraint['min'])}")
     if constraint.get("max") is not None:
         op = "<=" if constraint.get("max_inclusive") else "<"
         parts.append(f"{op}{format_version_tuple(constraint['max'])}")
@@ -311,12 +333,17 @@ def _first_line(text):
     return None
 
 
+APPLE_UDID_RE = re.compile(r"^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{16}|[0-9a-f]{40})$")
+
+
 def _classify_frida_device(device, android_serials):
     if device["type"] != "usb":
         return "host_transport"
     if device["id"] in android_serials:
         return "android"
-    if re.search(r"\b(iphone|ipad|ipod|apple)\b", device["name"], re.IGNORECASE):
+    if APPLE_UDID_RE.match(device["id"]):
+        return "ios"
+    if re.search(r"\b(iphone|ipad|ipod|apple|ios)\b", device["name"], re.IGNORECASE):
         return "ios"
     return "unknown_usb"
 
@@ -434,7 +461,7 @@ def build_device_inventory():
         item = dict(device)
         item["classification"] = classification
         if classification == "ios":
-            item["confidence"] = "name_heuristic"
+            item["confidence"] = "udid_format" if APPLE_UDID_RE.match(device["id"]) else "name_heuristic"
             ios_devices.append(item)
         elif classification == "unknown_usb":
             unknown_usb_devices.append(item)
@@ -829,16 +856,38 @@ def run_doctor(profile="android-re", strict=False, smoke_mcp=False, smoke_server
     return 0
 
 
+def detect_connected_ios_frida_devices():
+    frida_ls_exe = shutil.which("frida-ls-devices")
+    if not frida_ls_exe:
+        return []
+    result = run_capture(frida_ls_exe, [], timeout=5)
+    if not result["ok"]:
+        return []
+    android_serials = set(detect_connected_adb_devices())
+    return [
+        d["id"]
+        for d in parse_frida_ls_devices(result["stdout"])
+        if _classify_frida_device(d, android_serials) == "ios"
+    ]
+
+
 def render_mcp_config(profile="android-re", client="claude", auto_device=False):
     lock = load_lockfile()
     if profile not in lock["profiles"]:
         raise ValueError(f"Unknown profile '{profile}'. Available: {', '.join(lock['profiles'])}")
 
-    detected_serial = None
+    is_ios_profile = profile.startswith("ios-")
+    detected_android_serial = None
+    detected_ios_udid = None
     if auto_device:
-        serials = detect_connected_adb_devices()
-        if serials:
-            detected_serial = serials[0]
+        if is_ios_profile:
+            ios_ids = detect_connected_ios_frida_devices()
+            if ios_ids:
+                detected_ios_udid = ios_ids[0]
+        else:
+            serials = detect_connected_adb_devices()
+            if serials:
+                detected_android_serial = serials[0]
 
     server_names = lock["profiles"][profile]
     entries = {}
@@ -849,8 +898,10 @@ def render_mcp_config(profile="android-re", client="claude", auto_device=False):
             "args": list(spec["args"]),
         }
         env_key = spec.get("device_env_key")
-        if env_key and detected_serial:
-            entry["env"] = {env_key: detected_serial}
+        if env_key:
+            target_id = detected_ios_udid if is_ios_profile else detected_android_serial
+            if target_id:
+                entry["env"] = {env_key: target_id}
         entries[name] = entry
 
     if client in ("claude", "antigravity", "cursor"):
