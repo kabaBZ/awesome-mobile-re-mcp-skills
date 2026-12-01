@@ -1,7 +1,7 @@
 # Awesome Mobile Reverse Engineering MCP & Agent Skills
 
 <p align="center">
-  <strong>面向商业级 Android / iOS 逆向的 50+ 精选 MCP 避坑矩阵、8 大全链路防幻觉 Agent Skills 与零依赖本地初筛工具箱</strong>
+  <strong>面向商业级 Android / iOS 逆向的 50+ 定期 HTTP 巡验 MCP 链接矩阵、8 大全链路防幻觉 Agent Skills 与零依赖本地初筛工具箱</strong>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml"><img src="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml/badge.svg" alt="Validate Skills & Configs" /></a>
   <img src="https://img.shields.io/badge/Version-v2.1.0-2563EB?style=flat-square" alt="v2.1.0" />
-  <img src="https://img.shields.io/badge/MCP%20Verified-50%2B%20Repos-0F172A?style=flat-square" alt="50+ Verified MCPs" />
+  <img src="https://img.shields.io/badge/MCP%20Repos-50%2B%20HTTP%20Audited-0F172A?style=flat-square" alt="50+ MCP repos with periodic HTTP audits" />
   <img src="https://img.shields.io/badge/Agent%20Skills-8%20Domain%20SOPs%20%2B%20CLIs-10B981?style=flat-square" alt="8 Skills + CLIs" />
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/stargazers"><img src="https://img.shields.io/github/stars/muyang520/awesome-mobile-re-mcp-skills?style=flat-square&color=F59E0B" alt="GitHub Stars" /></a>
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square" alt="PRs Welcome" /></a>
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="./assets/architecture.jpg" width="880" alt="Awesome Mobile RE & AI Skills v2.0 Architecture" />
+  <img src="./assets/architecture.jpg" width="880" alt="Awesome Mobile RE & AI Skills v2.1 Architecture" />
 </p>
 
 ---
@@ -39,7 +39,7 @@
 3. **跨端与加密盲区**：未校验 iOS FairPlay `cryptid`、安卓 `.init_array` 字符串加密、Unity `global-metadata.dat` 魔数或 Hermes `.hbc` 字节码就直接静态反编译；
 4. **签名还原无真值对账**：AI 凭猜想生成 Python AES/HMAC 脚本，因 Hex 大小写、JSON 紧凑序列化或有符号 `byte` 细节差异，算出的结果与真实抓包完全不一致。
 
-为此，本仓库提供一套真正工程闭环的 **「8 大移动端逆向 `SKILL.md` + 8 个零依赖本地初筛 Python/Frida 脚本 + `install.py --doctor` 环境诊断 + 50+ 在线核验逆向 MCP 避坑矩阵」**。
+为此，本仓库提供一套真正工程闭环的 **「8 大移动端逆向 `SKILL.md` + 8 个零依赖本地初筛 Python/Frida 脚本 + `install.py --doctor` 环境诊断 + 50+ 定期 HTTP 巡验的逆向 MCP 链接矩阵」**。
 
 ---
 
@@ -70,14 +70,14 @@ flowchart LR
 - [一、内置 8 大原创移动逆向 Agent Skills 与配套脚本](#一内置-8-大原创移动逆向-agent-skills-与配套脚本)
 - [二、一键安装与 `--doctor` 环境自检（Windows / macOS / Linux）](#二一键安装与---doctor-环境自检windows--macos--linux)
 - [三、开箱即用实战 Prompt 模板（MCP + Skill + 脚本联动）](#三开箱即用实战-prompt-模板mcp--skill--脚本联动)
-- [四、50+ 逆向工程 MCP Server 精选与实测避坑矩阵](#四50-逆向工程-mcp-server-精选与实测避坑矩阵)
+- [四、50+ 逆向工程 MCP Server 精选与链接巡检矩阵](#四50-逆向工程-mcp-server-精选与链接巡检矩阵)
   - [4.1 静态反编译与多语言字节码分析](#41-静态反编译与多语言字节码分析)
   - [4.2 动态 Hook、模拟执行与指令级逆向污点追踪](#42-动态-hook模拟执行与指令级逆向污点追踪)
   - [4.3 原生调试器与真机/模拟器控制桥](#43-原生调试器与真机模拟器桥接)
   - [4.4 抓包拦截、私有协议分析与密码学确定性运算](#44-抓包拦截私有协议分析与密码学确定性运算)
   - [4.5 解包重打包、固件提取与移动安全初筛](#45-解包重打包固件提取与移动安全初筛)
   - [4.6 综合 AI 逆向编排器与社区参考库](#46-综合-ai-逆向编排器与社区参考库)
-- [五、按场景拆分的 4 套一键 MCP 配置模板（`configs/`）](#五按场景拆分的-4-套一键-mcp-配置模板configs)
+- [五、三套场景 MCP 配置与全量参考字典（`configs/`）](#五三套场景-mcp-配置与全量参考字典configs)
 - [六、实战总结：AI + MCP 辅助逆向的 5 大铁律](#六实战总结ai--mcp-辅助逆向的-5-大铁律)
 - [七、维护者与交流渠道](#七维护者与交流渠道)
 - [八、合规与免责声明](#八合规与免责声明)
@@ -86,7 +86,7 @@ flowchart LR
 
 ## 一、内置 8 大原创移动逆向 Agent Skills 与配套脚本
 
-所有 Skill 均遵循标准渐进式披露（Progressive Disclosure，未触发时零 Token 开销），且配套脚本 **100% 基于 Python 3 标准库与 Frida 17 标准语法（零第三方 pip 依赖，已通过自动化单元测试与 `node --check` 语法校验）**：
+所有 Skill 均遵循标准渐进式披露（Progressive Disclosure：仅 frontmatter 与 description 可能常驻上下文，正文和配套脚本按需加载），且配套脚本 **100% 基于 Python 3 标准库与 Frida 17 标准语法（零第三方 pip 依赖，已通过自动化单元测试与 `node --check` 语法校验）**：
 
 | # | Skill 名称 | 配套可执行脚本（`scripts/`） | 解决的核心痛点与工程能力 |
 | :---: | :--- | :--- | :--- |
@@ -103,7 +103,7 @@ flowchart LR
 
 ## 二、一键安装与 `--doctor` 环境自检（Windows / macOS / Linux）
 
-本仓库根目录内置了零依赖跨平台安装与配置引擎 [`install.py`](./install.py)，采用 **SHA-256 校验防误删覆盖（默认拒绝覆盖本地已修改文件，`--force` 自动时间戳备份并原子替换）**，同时支持 **严格版环境门禁** 与 **多客户端锁版本 MCP 配置导出**：
+本仓库根目录内置了零依赖跨平台安装与配置引擎 [`install.py`](./install.py)，采用 **SHA-256 校验防误删覆盖**：本地已修改的 Skills 默认拒绝覆盖；`--force` 会先创建完整备份，再逐文件原子同步，中途失败自动回滚。MCP 配置输出默认保护已有不同内容并返回退出码 `2`，仅 `--force` 允许原子覆盖；Codex `config.toml` 使用 managed block 合并，保留用户已有设置，遇到块外同名 MCP table 时拒绝写入。同时支持 **严格版环境门禁** 与 **多客户端锁版本 MCP 配置导出**：
 
 ```bash
 git clone https://github.com/muyang520/awesome-mobile-re-mcp-skills.git
@@ -167,9 +167,9 @@ mkdir -p ~/.claude/skills && cp -r awesome-mobile-re-mcp-skills/skills/* ~/.clau
 
 ---
 
-## 四、50+ 逆向工程 MCP Server 精选与实测避坑矩阵
+## 四、50+ 逆向工程 MCP Server 精选与链接巡检矩阵
 
-> 全部外部 GitHub 仓库均由 [`scripts/check_links.py`](./scripts/check_links.py) 与定时巡检工作流 [`.github/workflows/link_audit.yml`](./.github/workflows/link_audit.yml) 核验并记录状态快照于 [`configs/link_status_snapshot.json`](./configs/link_status_snapshot.json)。新增 **传输方式** 与 **Token 开销** 评估列，助你精准控制上下文成本。
+> 全部外部 GitHub 仓库链接均由 [`scripts/check_links.py`](./scripts/check_links.py) 与定时巡检工作流 [`.github/workflows/link_audit.yml`](./.github/workflows/link_audit.yml) 定期执行 HTTP 检查，并记录状态快照于 [`configs/link_status_snapshot.json`](./configs/link_status_snapshot.json)。该巡检只验证仓库链接可访问性，不等同于逐一完成各 MCP Server 的协议握手或功能实测。新增 **传输方式** 与 **Token 开销** 评估列，助你精准控制上下文成本。
 
 ### 4.1 静态反编译与多语言字节码分析
 
@@ -239,21 +239,21 @@ mkdir -p ~/.claude/skills && cp -r awesome-mobile-re-mcp-skills/skills/* ~/.clau
 
 ---
 
-## 五、按场景拆分的 4 套一键 MCP 配置模板（`configs/`）
+## 五、三套场景 MCP 配置与全量参考字典（`configs/`）
 
-所有配置均由锁版本清单 [`configs/dependencies.lock.json`](./configs/dependencies.lock.json)（锁定 PyPI `==`、npm `@x.y.z` 与 40 位 Git Commit SHA，**零 `/PATH/TO` 占位符**）自动生成，且所有场景配置均严格遵循 **单会话 `<= 5` 个 MCP** 原则：
+所有配置均由锁版本清单 [`configs/dependencies.lock.json`](./configs/dependencies.lock.json)（锁定 PyPI `==`、npm `@x.y.z` 与 40 位 Git Commit SHA，**零 `/PATH/TO` 占位符**）自动生成。三套实际场景配置均严格遵循 **单会话 `<= 5` 个 MCP** 原则；第 4 项 `full` 是 10 个服务器的参考字典，不适合整组常驻挂载。
 
 1. **安卓逆向黄金 5 件套** 👉 [`configs/mcp_config.android-re.json`](./configs/mcp_config.android-re.json)（另附 [VS Code 格式](./configs/vscode/mcp.android-re.json) 与 [Codex TOML 格式](./configs/codex/config.android-re.toml)）
 2. **iOS 逆向黄金 5 件套** 👉 [`configs/mcp_config.ios-re.json`](./configs/mcp_config.ios-re.json)（`ida-pro-mcp` + `GhidraMCP` + `frida-mobile-mcp` + `lldb-mcp-server` + `mitmproxy-mcp`）
 3. **重度 SO 混淆与密码学专攻 4 件套** 👉 [`configs/mcp_config.so-ollvm-crypto.json`](./configs/mcp_config.so-ollvm-crypto.json)（`ida-pro-mcp` + `r2mcp` + `frida-mobile-mcp` + `cyberchef-mcp@3.11.0`，建议按需再挂 `trace-ui`）
-4. **全量锁版本启动参考字典** 👉 [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
+4. **全量锁版本参考字典（10 个服务器，仅供按需挑选）** 👉 [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
 
 ---
 
 ## 六、实战总结：AI + MCP 辅助逆向的 5 大铁律
 
 1. **先跑 0.2 秒本地初筛脚本，再开重型 MCP**：先用内置的 `apk_packer_detector.py`、`elf_so_triage.py` 或 `macho_ipa_triage.py` 摸清壳、签名、`cryptid` 和跨端引擎，能直接避开 80% 的无效静态分析。
-2. **单次会话挂载 MCP 严控在 5 个以内**：工具定义过多不仅每轮白烧上万 Token，还会显著拉低工具选择准确率。**8 个内置 Skills 可常驻开启（未触发不占 Token），MCP 按场景切换。**
+2. **单次会话挂载 MCP 严控在 5 个以内**：工具定义过多不仅每轮白烧上万 Token，还会显著拉低工具选择准确率。**8 个内置 Skills 可常驻开启（只有 frontmatter/description 可能进入上下文，正文按需加载），MCP 按场景切换。**
 3. **遇到强 OLLVM 平坦化立即停调 `decompile`**：不要把几千行 `while-switch` 塞给模型硬猜——先用 Frida 抓清入参出参，再切 **Unidbg + `trace-ui` MCP** 从最终密文反向做污点追踪。
 4. **锁死 Frida 17 语法与重载遍历规范**：始终通过 `android-frida-hook` / `ios-macho-re` 约束模型使用 `ptr.readUtf8String()` 与 `.overloads` 遍历，脚本一次跑通率可稳定在 90% 以上。
 5. **无实测向量 `assert` 通过，绝不宣布算法还原完成**：字节编码、Hex 大小写和 JSON 空格差一字节就是错，必须严格走完 `protocol-sign-reconstruct` 的真值对账闭环。

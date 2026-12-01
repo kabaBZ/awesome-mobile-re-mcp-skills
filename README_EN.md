@@ -1,7 +1,7 @@
 # Awesome Mobile Reverse Engineering MCP & Agent Skills
 
 <p align="center">
-  <strong>50+ Live-Verified MCP Servers, Field Pitfall Matrix, 8 Production-Grade Agent Skills & Zero-Dependency Triage CLIs for Commercial Android & iOS Reverse Engineering</strong>
+  <strong>50+ Periodically HTTP-Audited MCP Repository Links, Field Pitfall Matrix, 8 Production-Grade Agent Skills & Zero-Dependency Triage CLIs for Commercial Android & iOS Reverse Engineering</strong>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml"><img src="https://github.com/muyang520/awesome-mobile-re-mcp-skills/actions/workflows/validate.yml/badge.svg" alt="Validate Skills & Configs" /></a>
   <img src="https://img.shields.io/badge/Version-v2.1.0-2563EB?style=flat-square" alt="v2.1.0" />
-  <img src="https://img.shields.io/badge/MCP%20Verified-50%2B%20Repos-0F172A?style=flat-square" alt="50+ Verified MCPs" />
+  <img src="https://img.shields.io/badge/MCP%20Repos-50%2B%20HTTP%20Audited-0F172A?style=flat-square" alt="50+ MCP repos with periodic HTTP audits" />
   <img src="https://img.shields.io/badge/Agent%20Skills-8%20Domain%20SOPs%20%2B%20CLIs-10B981?style=flat-square" alt="8 Skills + CLIs" />
   <a href="https://github.com/muyang520/awesome-mobile-re-mcp-skills/stargazers"><img src="https://img.shields.io/github/stars/muyang520/awesome-mobile-re-mcp-skills?style=flat-square&color=F59E0B" alt="GitHub Stars" /></a>
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square" alt="PRs Welcome" /></a>
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="./assets/architecture.jpg" width="880" alt="Awesome Mobile RE & AI Skills v2.0 Architecture" />
+  <img src="./assets/architecture.jpg" width="880" alt="Awesome Mobile RE & AI Skills v2.1 Architecture" />
 </p>
 
 ---
@@ -39,7 +39,7 @@ Generic "Awesome Reverse Engineering MCP" lists focus on desktop ELF/PE crackmes
 3. **Skipping Binary Pre-Gates**: Decompiling iOS binaries with FairPlay `cryptid=1`, packed stub DEXes, encrypted Unity `global-metadata.dat`, or Android `.so` files prior to `.init_array` string decryption;
 4. **Unverified Crypto Guessing**: Delivering Python AES/HMAC scripts without checking `assert actual == expected` against a captured ground-truth packet vector.
 
-**v2.0** combines **8 domain-specific `SKILL.md` runbooks**, **8 zero-dependency Python 3 stdlib & Frida 17 scripts**, **`install.py --doctor` environment diagnostics**, and **50+ live-verified (`HTTP 200`) MCP servers** graded by transport and token footprint.
+**v2.1** combines **8 domain-specific `SKILL.md` runbooks**, **8 zero-dependency Python 3 stdlib & Frida 17 scripts**, **`install.py --doctor` environment diagnostics**, and **50+ curated MCP repository links** with periodic HTTP link audits, graded by transport and token footprint.
 
 ---
 
@@ -67,7 +67,7 @@ flowchart LR
 
 ## 1. Included 8 Original Mobile RE Skills & Executable Helpers (`./skills/`)
 
-Every bundled Python tool uses **100% Python 3 standard library** (runs on Windows, Linux, and macOS with zero `pip` installs), and every Frida script is verified for **Frida 16 & 17 compatibility**:
+Every bundled Python tool uses **100% Python 3 standard library** (runs on Windows, Linux, and macOS with zero `pip` installs), and every Frida script is verified for **Frida 16 & 17 compatibility**. Progressive disclosure keeps only frontmatter and description potentially resident in context; skill bodies and scripts load on demand:
 
 | # | Skill | Bundled Scripts (`scripts/`) | Core Engineering Capability |
 | :---: | :--- | :--- | :--- |
@@ -91,20 +91,24 @@ cd awesome-mobile-re-mcp-skills
 # Strict version, exit-code, Frida device parity & JSON-RPC 2.0 MCP stdio handshake check
 python install.py --doctor --profile android-re --strict --smoke-mcp
 
-# Non-destructive atomic installation (protects modified user files by default; pass --force to back up & replace)
+# Safe installation: modified skill dirs are protected by default; --force creates a full backup, then syncs files atomically and rolls back on failure
 python install.py --target antigravity                 # Google Antigravity global plugin
 python install.py --target claude                      # Claude Code (~/.claude/skills/)
 python install.py --target workspace --dir /path/proj  # Project workspace (.agents/skills/ for Cursor / Windsurf / Codex)
 
-# Render pinned, placeholder-free MCP configs from configs/dependencies.lock.json
+# Render pinned, placeholder-free MCP configs; differing JSON/TOML outputs require --force
 python install.py --render-mcp --profile android-re --client claude --auto-device
 python install.py --render-mcp --profile android-re --client vscode --output .vscode/mcp.json
 python install.py --render-mcp --profile android-re --client codex --output ~/.codex/config.toml
 ```
 
+Existing non-Codex MCP config files with different content are left unchanged unless `--force` is passed. Codex `config.toml` files are updated through a managed block that preserves user settings and refuses conflicts with the same MCP tables outside that block.
+
 ---
 
-## 3. Curated 50+ Reverse Engineering MCP Servers & Pitfall Matrix
+## 3. Curated 50+ Reverse Engineering MCP Repositories & Link Audit Matrix
+
+> Repository links are periodically checked over HTTP by [`scripts/check_links.py`](./scripts/check_links.py) and [`.github/workflows/link_audit.yml`](./.github/workflows/link_audit.yml). The audit verifies link reachability only; it does not perform a JSON-RPC handshake or functional test for every listed MCP server.
 
 ### 3.1 Static Decompilers & Bytecode Analyzers
 
@@ -156,13 +160,13 @@ python install.py --render-mcp --profile android-re --client codex --output ~/.c
 
 ---
 
-## 4. Scenario-Split Pinned MCP Profiles (`./configs/`)
+## 4. Three Scenario-Split MCP Profiles + Full Reference Dictionary (`./configs/`)
 
-All profiles are rendered from [`configs/dependencies.lock.json`](./configs/dependencies.lock.json) (exact PyPI `==`, npm `@x.y.z`, and 40-char Git commit SHAs with zero `/PATH/TO` placeholders) and strictly keep active MCP servers `<= 5` per scenario:
+All profiles are rendered from [`configs/dependencies.lock.json`](./configs/dependencies.lock.json) (exact PyPI `==`, npm `@x.y.z`, and 40-char Git commit SHAs with zero `/PATH/TO` placeholders). The three scenario profiles strictly keep active MCP servers `<= 5`; `full` is a 10-server reference dictionary, not a profile intended to be mounted as a whole.
 - **Android RE Stack (5 servers)** -> [`configs/mcp_config.android-re.json`](./configs/mcp_config.android-re.json) · [VS Code](./configs/vscode/mcp.android-re.json) · [Codex TOML](./configs/codex/config.android-re.toml)
 - **iOS RE Stack (5 servers)** -> [`configs/mcp_config.ios-re.json`](./configs/mcp_config.ios-re.json)
 - **Native SO / OLLVM / Crypto Specialist Stack (4 servers)** -> [`configs/mcp_config.so-ollvm-crypto.json`](./configs/mcp_config.so-ollvm-crypto.json)
-- **Full Locked Reference Dictionary** -> [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
+- **Full Locked Reference Dictionary (10 servers; select only what you need)** -> [`configs/mcp_config.full.json`](./configs/mcp_config.full.json)
 
 ---
 

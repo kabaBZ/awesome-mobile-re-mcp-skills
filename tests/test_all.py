@@ -60,6 +60,13 @@ class TestRepositoryV21(unittest.TestCase):
         lock = json.loads(read_text(lock_path))
         self.assertIn("servers", lock)
         self.assertIn("profiles", lock)
+        self.assertIn("toolchain", lock)
+        self.assertIn("profile_requirements", lock)
+        self.assertIn("python", lock["toolchain"])
+        self.assertIn("node", lock["toolchain"])
+        self.assertEqual(lock["profile_requirements"]["ios-re"]["platforms"], ["Darwin"])
+        self.assertEqual(lock["servers"]["radare2"]["requires"]["radare2"], ">=6.2.6")
+        self.assertEqual(lock["servers"]["cyberchef"]["requires"]["node"], ">=24.0.0,<27.0.0")
 
         # Enforce <= 5 servers on all scenario profiles (excluding 'full' reference dictionary)
         for prof in ("android-re", "ios-re", "so-ollvm-crypto"):
@@ -434,6 +441,242 @@ class TestRepositoryV21(unittest.TestCase):
                 env=empty_env,
             )
             self.assertEqual(r_strict.returncode, 1)
+
+            # 7) Android strict Doctor must report companion tools instead of a false green
+            r_android = subprocess.run(
+                [sys.executable, installer, "--doctor", "--profile", "android-re", "--strict", "--json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=empty_env,
+            )
+            self.assertEqual(r_android.returncode, 1)
+            android_report = json.loads(r_android.stdout)
+            self.assertIn("jadx", android_report["failed_requirements"])
+            self.assertIn("ida", android_report["failed_requirements"])
+
+    def test_10_mcp_config_output_is_non_destructive_and_codex_is_managed(self):
+        installer = os.path.join(REPO_ROOT, "install.py")
+        with tempfile.TemporaryDirectory() as td:
+            json_target = os.path.join(td, "nested", "mcp.json")
+            os.makedirs(os.path.dirname(json_target), exist_ok=True)
+            original_json = '{"mcpServers":{"custom":{"command":"custom-server"}}}\n'
+            with open(json_target, "w", encoding="utf-8") as f:
+                f.write(original_json)
+
+            r_conflict = subprocess.run(
+                [
+                    sys.executable,
+                    installer,
+                    "--render-mcp",
+                    "--profile",
+                    "android-re",
+                    "--client",
+                    "claude",
+                    "--output",
+                    json_target,
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(r_conflict.returncode, 2)
+            self.assertIn("[CONFLICT]", r_conflict.stderr)
+            self.assertEqual(read_text(json_target), original_json)
+
+            r_force = subprocess.run(
+                [
+                    sys.executable,
+                    installer,
+                    "--render-mcp",
+                    "--profile",
+                    "android-re",
+                    "--client",
+                    "claude",
+                    "--output",
+                    json_target,
+                    "--force",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(r_force.returncode, 0, r_force.stderr)
+            rendered_json = json.loads(read_text(json_target))
+            self.assertIn("jadx-mcp-server", rendered_json["mcpServers"])
+
+            codex_target = os.path.join(td, "codex", "config.toml")
+            os.makedirs(os.path.dirname(codex_target), exist_ok=True)
+            with open(codex_target, "w", encoding="utf-8") as f:
+                f.write('model = "gpt-existing"\n')
+
+            codex_cmd = [
+                sys.executable,
+                installer,
+                "--render-mcp",
+                "--profile",
+                "android-re",
+                "--client",
+                "codex",
+                "--output",
+                codex_target,
+            ]
+            r_merge = subprocess.run(codex_cmd, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r_merge.returncode, 0, r_merge.stderr)
+            merged = read_text(codex_target)
+            self.assertIn('model = "gpt-existing"', merged)
+            self.assertEqual(merged.count("BEGIN awesome-mobile-re-mcp-skills managed block"), 1)
+            self.assertIn('[mcp_servers."jadx-mcp-server"]', merged)
+
+            r_merge_again = subprocess.run(codex_cmd, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r_merge_again.returncode, 0, r_merge_again.stderr)
+            self.assertEqual(read_text(codex_target), merged)
+
+            # A later user edit immediately after the managed block must keep a line break.
+            with open(codex_target, "a", encoding="utf-8") as f:
+                f.write('[user.trailing]\nanswer = 42\n')
+            r_merge_with_trailing = subprocess.run(codex_cmd, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r_merge_with_trailing.returncode, 0, r_merge_with_trailing.stderr)
+            merged_with_trailing = read_text(codex_target)
+            self.assertIn("# END awesome-mobile-re-mcp-skills managed block\n[user.trailing]", merged_with_trailing)
+            self.assertNotIn("# END awesome-mobile-re-mcp-skills managed block[user.trailing]", merged_with_trailing)
+            self.assertIn("answer = 42", merged_with_trailing)
+
+            conflict_target = os.path.join(td, "codex", "conflict.toml")
+            conflict_text = 'model = "gpt-existing"\n\n[mcp_servers.frida]\ncommand = "old"\n'
+            with open(conflict_target, "w", encoding="utf-8") as f:
+                f.write(conflict_text)
+            r_table_conflict = subprocess.run(
+                [
+                    sys.executable,
+                    installer,
+                    "--render-mcp",
+                    "--profile",
+                    "android-re",
+                    "--client",
+                    "codex",
+                    "--output",
+                    conflict_target,
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(r_table_conflict.returncode, 2)
+            self.assertEqual(read_text(conflict_target), conflict_text)
+
+            home = os.path.join(td, "home")
+            os.makedirs(home, exist_ok=True)
+            env = os.environ.copy()
+            env["HOME"] = home
+            env["USERPROFILE"] = home
+            r_home = subprocess.run(
+                [
+                    sys.executable,
+                    installer,
+                    "--render-mcp",
+                    "--profile",
+                    "android-re",
+                    "--client",
+                    "codex",
+                    "--output",
+                    "~/.codex/config.toml",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env,
+            )
+            self.assertEqual(r_home.returncode, 0, r_home.stderr)
+            self.assertTrue(os.path.isfile(os.path.join(home, ".codex", "config.toml")))
+            self.assertFalse(os.path.exists(os.path.join(REPO_ROOT, "~")))
+
+    def test_11_installer_failure_rolls_back_without_removing_target(self):
+        module_path = os.path.join(REPO_ROOT, "install.py")
+        spec = importlib.util.spec_from_file_location("installer_safety_under_test", module_path)
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "src")
+            dst = os.path.join(td, "installed", "skill")
+            backups = os.path.join(td, "backups")
+            os.makedirs(src)
+            os.makedirs(dst)
+            with open(os.path.join(src, "a.txt"), "w", encoding="utf-8") as f:
+                f.write("new content")
+            with open(os.path.join(dst, "a.txt"), "w", encoding="utf-8") as f:
+                f.write("old content")
+            with open(os.path.join(dst, "USER_NOTE.md"), "w", encoding="utf-8") as f:
+                f.write("keep me")
+
+            # Conflict dry-run must not write or delete anything.
+            self.assertFalse(installer.safe_atomic_install_dir(src, dst, force=False, dry_run=True))
+            self.assertEqual(read_text(os.path.join(dst, "a.txt")), "old content")
+
+            real_replace = installer.os.replace
+            failed_once = {"value": False}
+            failing_destination = os.path.abspath(os.path.join(dst, "a.txt"))
+
+            def flaky_replace(source, destination):
+                if not failed_once["value"] and os.path.abspath(destination) == failing_destination:
+                    failed_once["value"] = True
+                    raise PermissionError("simulated Windows directory watcher lock")
+                return real_replace(source, destination)
+
+            installer.os.replace = flaky_replace
+            try:
+                ok = installer.safe_atomic_install_dir(
+                    src,
+                    dst,
+                    force=True,
+                    backup_root=backups,
+                    dry_run=False,
+                )
+            finally:
+                installer.os.replace = real_replace
+
+            self.assertTrue(failed_once["value"])
+            self.assertFalse(ok)
+            self.assertTrue(os.path.isdir(dst))
+            self.assertEqual(read_text(os.path.join(dst, "a.txt")), "old content")
+            self.assertEqual(read_text(os.path.join(dst, "USER_NOTE.md")), "keep me")
+            self.assertEqual(len(os.listdir(backups)), 1)
+
+    def test_12_atomic_config_write_and_plugin_manifest_parity(self):
+        module_path = os.path.join(REPO_ROOT, "install.py")
+        spec = importlib.util.spec_from_file_location("installer_atomic_write_under_test", module_path)
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+
+        with tempfile.TemporaryDirectory() as td:
+            target = os.path.join(td, "config.toml")
+            with open(target, "w", encoding="utf-8") as f:
+                f.write("existing\n")
+
+            real_replace = installer.os.replace
+            installer.os.replace = lambda _src, _dst: (_ for _ in ()).throw(OSError("simulated replace failure"))
+            try:
+                with self.assertRaises(OSError):
+                    installer.atomic_write_text(target, "replacement\n")
+            finally:
+                installer.os.replace = real_replace
+            self.assertEqual(read_text(target), "existing\n")
+
+        root_manifest = json.loads(read_text(os.path.join(REPO_ROOT, "plugin.json")))
+        claude_manifest = json.loads(read_text(os.path.join(REPO_ROOT, ".claude-plugin", "plugin.json")))
+        for field in (
+            "name",
+            "displayName",
+            "version",
+            "description",
+            "logo",
+            "author",
+            "homepage",
+            "repository",
+            "suggestedPrompts",
+        ):
+            self.assertEqual(claude_manifest.get(field), root_manifest.get(field), f"Plugin manifest drift: {field}")
 
     def test_09_docs_links_anchors_snapshot_and_zero_promo(self):
         forbidden = [

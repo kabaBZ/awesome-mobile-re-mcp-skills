@@ -126,7 +126,7 @@ def main():
             print(f"[DEAD] {d['repo']} -> {d.get('error', d['status'])}", file=sys.stderr)
         raise SystemExit(1)
 
-    print(f"[OK] All {len(results)} external GitHub repositories returned HTTP 200.")
+    print(f"[OK] All {len(results)} external GitHub repositories returned a healthy HTTP status.")
 
 
 if __name__ == "__main__":

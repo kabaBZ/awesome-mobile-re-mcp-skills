@@ -11,16 +11,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Pinned Dependency Lockfile (`configs/dependencies.lock.json`)**: Locks exact PyPI package versions (`==`), npm versions (`@x.y.z`), 40-character Git commit SHAs, Python/Node engine requirements, and companion host tool constraints (e.g., Ghidra `>= 12.1.4`, Node `>= 22.12` / `>= 24`).
 - **Multi-Client MCP Configuration Generator (`install.py render-mcp`)**: Renders placeholder-free, ready-to-launch MCP configurations directly from `dependencies.lock.json` across **Claude Code / Antigravity / Cursor (`mcpServers` JSON)**, **VS Code (`.vscode/mcp.json` `servers` JSON)**, and **OpenAI Codex (`~/.codex/config.toml` TOML)** with optional live `adb devices` serial auto-detection.
 - **Real MCP Stdio Handshake Smoke Test & Strict Doctor (`install.py --doctor --strict --smoke-mcp`)**: Validates tool exit codes, minimum semantic versions, Node/Python engine compatibility, host-vs-device `frida-server` version parity, and JSON-RPC 2.0 `initialize` MCP handshakes.
-- **External Link Auditor & Snapshot (`scripts/check_links.py`, `.github/workflows/link_audit.yml`, `configs/link_status_snapshot.json`)**: Automated weekly cron + manual link health workflow with committed verification snapshot.
+- **External Link Auditor & Snapshot (`scripts/check_links.py`, `.github/workflows/link_audit.yml`, `configs/link_status_snapshot.json`)**: Weekly cron and manual workflows refresh the link snapshot and publish both the JSON snapshot and Markdown report as artifacts. The audit verifies repository URL reachability, not full MCP protocol/functionality coverage.
 - **Expanded Packer & Framework Signatures**: `apk_packer_detector.py` now covers **18 commercial Android packers** and **6 cross-platform frameworks** (24 total signatures, enforced by unit test assertions).
 - **Governance & Release Engineering**: Added `CHANGELOG.md`, `SECURITY.md`, and `.github/` Issue & Pull Request templates.
 
 ### Changed
-- **Safe Atomic Installer (`install.py`)**: Refuses to overwrite modified user directories by default (displays SHA-256 file diff summary and exits with code `2`); `--force` creates a timestamped backup and performs atomic directory replacement.
+- **Transactional Installer (`install.py`)**: Refuses to overwrite modified user directories by default (displays a SHA-256 file diff summary and exits with code `2`); `--force` creates a complete timestamped backup, syncs each file with an atomic `os.replace`, and automatically restores the backup if synchronization fails.
+- **Config Output Protection & Codex Merge (`install.py`)**: Existing non-Codex MCP config files are left untouched when their content differs unless `--force` is passed. Codex `config.toml` files use a managed block that preserves user settings and rejects duplicate generated MCP tables outside the block.
 - **UTF-8 Everywhere & Structured CLI Error Handling**: Explicit UTF-8 stream reconfiguration fixes `UnicodeDecodeError` on default Chinese Windows (`cp936` GBK) terminals; all 4 triage CLIs now return stable exit codes (`0` OK, `2` missing file/args, `3` malformed binary) and `--json` error objects instead of raw Python tracebacks.
 - **Frida 17 Scripts**: `frida17_android_swiss_army.js` now executes immediate startup reconnaissance when loaded via `frida -l` alongside RPC exports; `frida17_anti_detect_probe.js` now performs in-memory ARM64 `svc #0` / `svc #0x80` instruction scanning on loaded app modules.
 - **iOS MCP Profile**: Trimmed `configs/mcp_config.ios-re.json` to `<= 5` active servers to strictly match the context-budget rule across all scenario profiles.
 - **Cross-Platform CI Matrix**: Upgraded `.github/workflows/validate.yml` to run across **Ubuntu, Windows, and macOS** (`Python 3.8 / 3.11 / 3.13` + Node.js V8 Frida script execution tests + malformed binary negative tests).
+
+### Fixed
+- **No False-Green Doctor Results**: Doctor requirements are now derived from the lockfile and selected profile, including JADX/Java, IDA, Ghidra, LLDB, Xcrun, `r2pm`, and platform gates such as `ios-re` requiring Darwin.
+- **Safer Existing-Directory Upgrades**: The installer no longer moves the active destination directory out of the way before an upgrade; interrupted writes fall back to a verified snapshot instead of leaving the installation path missing.
+- **Codex Managed-Block Boundaries**: Re-rendering a Codex config no longer consumes the newline before user content appended after the managed block.
+- **Documentation Accuracy**: Replaced claims about zero-context skills, blanket live verification, and a five-server `full` profile with the actual progressive-disclosure, HTTP link-audit, and reference-dictionary behavior.
 
 ---
 
@@ -29,7 +36,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - Expanded to **8 domain-specific Mobile RE Agent Skills** (`android-dex-unpacking`, `flutter-https-capture`, `android-frida-hook`, `so-jni-triage`, `ios-macho-re`, `anti-analysis-bypass`, `il2cpp-hermes-miniapp`, `protocol-sign-reconstruct`).
 - Added 4 zero-dependency Python 3 stdlib triage CLIs (`apk_packer_detector.py`, `elf_so_triage.py`, `macho_ipa_triage.py`, `http_packet_differ.py`) and 4 Frida 17 instrumentation scripts.
-- Expanded curated MCP matrix to **50+ live-verified repositories** with transport & token-cost annotations.
+- Expanded curated MCP matrix to **50+ repositories periodically audited for HTTP link reachability**, with transport and token-cost annotations.
 
 ---
 

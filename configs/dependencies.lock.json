@@ -1,6 +1,84 @@
 {
   "schema_version": "1.0",
   "locked_at": "2026-11-30",
+  "toolchain": {
+    "python": {
+      "binaries": ["python", "python3"],
+      "version_args": ["--version"],
+      "version": ">=3.8.0"
+    },
+    "uv": {
+      "binaries": ["uv"],
+      "version_args": ["--version"],
+      "version": ">=0.4.0"
+    },
+    "node": {
+      "binaries": ["node"],
+      "version_args": ["--version"],
+      "version": ">=20.0.0"
+    },
+    "npx": {
+      "binaries": ["npx"],
+      "version_args": ["--version"],
+      "version": ">=9.0.0"
+    },
+    "java": {
+      "binaries": ["java"],
+      "version_args": ["-version"],
+      "version": ">=11.0.0"
+    },
+    "adb": {
+      "binaries": ["adb"],
+      "version_args": ["version"],
+      "version": ">=1.0.40"
+    },
+    "frida": {
+      "binaries": ["frida"],
+      "version_args": ["--version"],
+      "version": ">=16.0.0"
+    },
+    "jadx": {
+      "binaries": ["jadx"],
+      "version_args": ["--version"],
+      "version": ">=1.4.0"
+    },
+    "mitmproxy": {
+      "binaries": ["mitmdump"],
+      "version_args": ["--version"],
+      "version": ">=12.3.0"
+    },
+    "radare2": {
+      "binaries": ["r2", "radare2"],
+      "version_args": ["-v"],
+      "version": ">=6.2.6"
+    },
+    "r2pm": {
+      "binaries": ["r2pm"],
+      "version_args": []
+    },
+    "lldb": {
+      "binaries": ["lldb"],
+      "version_args": ["--version"]
+    },
+    "xcrun": {
+      "binaries": ["xcrun"],
+      "version_args": ["--version"]
+    },
+    "ghidra": {
+      "binaries": ["ghidraRun", "analyzeHeadless"],
+      "version_args": []
+    },
+    "ida": {
+      "binaries": ["ida64", "idat64", "ida", "idat"],
+      "version_args": []
+    }
+  },
+  "profile_requirements": {
+    "ios-re": {
+      "platforms": ["Darwin"],
+      "tools": ["xcrun"]
+    }
+  },
   "profiles": {
     "android-re": [
       "jadx-mcp-server",
@@ -52,6 +130,7 @@
       "requires": {
         "uv": ">=0.4.0",
         "python_managed": ">=3.11",
+        "ida": null,
         "companion": "IDA Pro >=8.3 with plugin installed (`ida-pro-mcp --install`)"
       }
     },
@@ -75,6 +154,7 @@
       "requires": {
         "uv": ">=0.4.0",
         "python_managed": ">=3.10",
+        "ghidra": null,
         "companion": "Ghidra >=12.1.4 with GhidraMCP extension enabled on 127.0.0.1:8080"
       }
     },
@@ -97,6 +177,8 @@
       "requires": {
         "uv": ">=0.4.0",
         "python_managed": ">=3.10",
+        "java": ">=11.0.0",
+        "jadx": ">=1.4.0",
         "companion": "JADX-GUI running with jadx-ai-mcp plugin jar loaded"
       }
     },
@@ -113,7 +195,8 @@
         "r2mcp"
       ],
       "requires": {
-        "radare2": ">=5.9.0",
+        "radare2": ">=6.2.6",
+        "r2pm": null,
         "companion": "Install once via `r2pm -Uci r2mcp`"
       }
     },
@@ -169,6 +252,7 @@
       ],
       "requires": {
         "node": ">=20.0.0",
+        "xcrun": null,
         "companion": "macOS Xcode `xcrun simctl`"
       }
     },
@@ -190,6 +274,7 @@
       "requires": {
         "uv": ">=0.4.0",
         "python_managed": ">=3.10",
+        "lldb": null,
         "companion": "LLDB installed on PATH"
       }
     },
@@ -208,7 +293,7 @@
       ],
       "requires": {
         "uv": ">=0.4.0",
-        "mitmproxy": ">=10.0.0",
+        "mitmproxy": ">=12.3.0",
         "python_managed": ">=3.12,<3.14"
       }
     },
@@ -224,7 +309,7 @@
         "cyberchef-mcp@3.11.0"
       ],
       "requires": {
-        "node": ">=24.0.0"
+        "node": ">=24.0.0,<27.0.0"
       }
     }
   }
