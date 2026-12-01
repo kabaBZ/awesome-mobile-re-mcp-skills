@@ -256,6 +256,10 @@ Maintained by **Muyang ([@muyang520](https://github.com/muyang520))**:
 - **Medium / Dev.to**: [@muyang520](https://medium.com/@muyang520) · [dev.to/muyang](https://dev.to/muyang)
 - **WeChat Official Account**: `沐阳逆向学习` ｜ **WeChat**: `Ays971124`
 
+<p>
+  <img src="./assets/wechat_qr.jpg" width="200" alt="WeChat QR Code" />
+</p>
+
 <p align="center">
   <a href="https://star-history.com/#muyang520/awesome-mobile-re-mcp-skills&Date">
     <img src="https://api.star-history.com/svg?repos=muyang520/awesome-mobile-re-mcp-skills&type=Date" width="680" alt="Star History Chart" />

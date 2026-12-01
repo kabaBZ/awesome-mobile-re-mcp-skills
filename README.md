@@ -344,6 +344,10 @@ mkdir -p ~/.claude/skills && cp -r awesome-mobile-re-mcp-skills/skills/* ~/.clau
 - **Medium / Dev.to**：[@muyang520](https://medium.com/@muyang520) · [dev.to/muyang](https://dev.to/muyang)
 - **微信公众号**：`沐阳逆向学习` ｜ **交流微信**：`Ays971124`
 
+<p>
+  <img src="./assets/wechat_qr.jpg" width="200" alt="沐阳微信交流二维码" />
+</p>
+
 > 如果这套工具箱帮你省下了配环境和排坑的时间，欢迎点一颗 **Star ⭐** 支持持续更新！欢迎参阅 [贡献指南](./CONTRIBUTING.md) 提交 Issue 或 PR 共建。
 
 <p align="center">
