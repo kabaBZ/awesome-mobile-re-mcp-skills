@@ -5,6 +5,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Read-Only Target Preflight (`install.py --device-info`)**: Reports connected/authorized Android devices, manufacturer/model, Android release/SDK, CPU ABI, debuggability, read-only `su` presence, `/data/local/tmp/frida-server` presence/version, Frida host/device visibility, and host support for static versus dynamic iOS workflows. Supports `--json` and leaves the device and host configuration unchanged.
+- **Honest No-Device and iOS Contracts**: Empty inventories return explicit hints instead of fabricated device data; iOS dynamic analysis is marked unsupported outside Darwin, while cross-platform IPA/Mach-O static triage remains available.
+
+### Changed
+- **Device Documentation**: README and README_EN now show realistic Android preflight output and the structured JSON shapes returned by ADB/Frida MCP tools.
+
+---
+
 ## [2.1.0] - 2026-11-30
 
 ### Added

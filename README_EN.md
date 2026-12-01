@@ -39,7 +39,7 @@ Generic "Awesome Reverse Engineering MCP" lists focus on desktop ELF/PE crackmes
 3. **Skipping Binary Pre-Gates**: Decompiling iOS binaries with FairPlay `cryptid=1`, packed stub DEXes, encrypted Unity `global-metadata.dat`, or Android `.so` files prior to `.init_array` string decryption;
 4. **Unverified Crypto Guessing**: Delivering Python AES/HMAC scripts without checking `assert actual == expected` against a captured ground-truth packet vector.
 
-**v2.1** combines **8 domain-specific `SKILL.md` runbooks**, **8 zero-dependency Python 3 stdlib & Frida 17 scripts**, **`install.py --doctor` environment diagnostics**, and **50+ curated MCP repository links** with periodic HTTP link audits, graded by transport and token footprint.
+**v2.1** combines **8 domain-specific `SKILL.md` runbooks**, **8 zero-dependency Python 3 stdlib & Frida 17 scripts**, **`install.py --doctor` host diagnostics**, **`install.py --device-info` read-only target preflight**, and **50+ curated MCP repository links** with periodic HTTP link audits, graded by transport and token footprint.
 
 ---
 
@@ -91,6 +91,10 @@ cd awesome-mobile-re-mcp-skills
 # Strict version, exit-code, Frida device parity & JSON-RPC 2.0 MCP stdio handshake check
 python install.py --doctor --profile android-re --strict --smoke-mcp
 
+# Read-only target preflight: Android properties, su/frida-server, Frida-visible iOS devices
+python install.py --device-info
+python install.py --device-info --json
+
 # Safe installation: modified skill dirs are protected by default; --force creates a full backup, then syncs files atomically and rolls back on failure
 python install.py --target antigravity                 # Google Antigravity global plugin
 python install.py --target claude                      # Claude Code (~/.claude/skills/)
@@ -101,6 +105,61 @@ python install.py --render-mcp --profile android-re --client claude --auto-devic
 python install.py --render-mcp --profile android-re --client vscode --output .vscode/mcp.json
 python install.py --render-mcp --profile android-re --client codex --output ~/.codex/config.toml
 ```
+
+### What Does a Connected Android or iOS Target Look Like?
+
+`--doctor` checks the **host toolchain**. `--device-info` checks whether the **target device is connected, authorized, and visible to ADB/Frida**. The inventory command is read-only: it does not install `frida-server`, invoke `su`, or attach to a process.
+
+An authorized Android device produces a compact text summary like this (the normal text mode redacts the serial to its last four characters; `--json` keeps the full value):
+
+```text
+=== Mobile Target Preflight (read-only) ===
+Host: Windows 11 AMD64
+Dynamic support: Android=yes | iOS=no | iOS static=yes
+
+Android ADB entries: 1 (active/queryable: 1)
+  [ANDROID] serial=****c42a state=device connection=usb
+    model=Google Pixel 8 | Android=15 SDK=35 | ABI=arm64-v8a
+    debuggable=no secure=yes | su=no | frida-server=17.14.1
+
+iOS devices visible to Frida: 0
+  [IOS] no iOS device could be identified from frida-ls-devices
+```
+
+If ADB sees the phone but USB debugging has not been authorized, preflight stops with an explicit state:
+
+```text
+Android ADB entries: 1 (active/queryable: 0)
+  [ANDROID] serial=****c42a state=unauthorized connection=usb
+
+Hint: ADB sees a device but it is unauthorized. Unlock the phone and accept the USB debugging RSA prompt.
+```
+
+With no target connected, JSON mode returns empty arrays instead of fabricating a model:
+
+```json
+{
+  "ok": true,
+  "read_only": true,
+  "android_devices": [],
+  "android_adb_entries": [],
+  "frida_devices": [],
+  "ios_devices": [],
+  "targets_detected": 0,
+  "hint": "No authorized Android ADB target or Frida-visible iOS target detected. Connect a test device, accept USB debugging/trust, and rerun."
+}
+```
+
+After that preflight, real analysis evidence comes from the selected MCP tools rather than one synthetic report:
+
+| Target | Typical tools | Actual output shape |
+| :--- | :--- | :--- |
+| Android + `FlashZ/adb-mcp` | `get_devices`, `get_device_properties`, `get_package_info`, `logcat_dump` | Structured JSON for serial, model, Android/SDK, ABI, package state, and log rows `{time,pid,tid,level,tag,message}`. |
+| Android/iOS + `monkeywave/frida-mobile-mcp` | `get_app_info`, `explore_app`, `hook_method`, `frida_server_status` | Successful results usually include `result`, `evidence_id`, `limitations[]`, `coverage`, `session_context`, and `suggested_next`; errors include `code`, `category`, `retryable`, and `remediation`. |
+| iOS static binary | `macho_ipa_triage.py Target.ipa --json` | Cross-platform Mach-O/IPA triage on Windows/Linux/macOS: `bundle_id`, version, minimum iOS, `fairplay_cryptid`, encrypted state, CPU slices, and symbol features. |
+| iOS live device | `frida-mobile-mcp` + `lldb-mcp` | Full workflow requires macOS/Darwin plus a trusted iPhone and jailbroken `frida-server` or Frida Gadget. Windows reports `ios_dynamic_supported=false` and does not mislabel an ordinary USB device as an injectable iPhone. |
+
+Recommended order: run `--device-info` to prove target visibility, run `--doctor` to prove host readiness, then render a device-bound MCP config with `--render-mcp --auto-device`.
 
 Existing non-Codex MCP config files with different content are left unchanged unless `--force` is passed. Codex `config.toml` files are updated through a managed block that preserves user settings and refuses conflicts with the same MCP tables outside that block.
 

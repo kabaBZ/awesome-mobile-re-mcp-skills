@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Production-Grade Test & Regression Suite for Awesome Mobile RE MCP & Skills v2.1.0.
 
-Covers all 12 audit dimensions:
+Covers all 13 audit dimensions:
 1. Lockfile (`dependencies.lock.json`), placeholder-free configs (`<=5` per scenario), and multi-client (`claude`, `vscode`, `codex` TOML) parity
 2. All 8 `SKILL.md` frontmatters, relative links, and exact packer/framework signature counts (`18` + `6`)
 3. Frida 17 JS syntax (`node --check`), zero deprecated `Memory.*` APIs, AND live V8 mock runtime execution of all 4 scripts
@@ -11,6 +11,7 @@ Covers all 12 audit dimensions:
 7. Safe installer conflict refusal (`exit 2` without `--force`), timestamped `--force` backup & atomic replacement
 8. Strict Doctor (`--strict` non-zero exit when requirement missing) & JSON-RPC 2.0 MCP stdio handshake smoke test
 9. Markdown relative links, GFM TOC anchors, external link snapshot completeness, and zero commercial/promo strings
+10. Read-only Android/Frida target inventory parsing, mobile-platform contracts, and no-device honesty
 """
 import glob
 import importlib.util
@@ -25,6 +26,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -677,6 +679,126 @@ class TestRepositoryV21(unittest.TestCase):
             "suggestedPrompts",
         ):
             self.assertEqual(claude_manifest.get(field), root_manifest.get(field), f"Plugin manifest drift: {field}")
+
+    def test_13_device_inventory_parsing_and_no_target_contract(self):
+        module_path = os.path.join(REPO_ROOT, "install.py")
+        spec = importlib.util.spec_from_file_location("installer_device_inventory_under_test", module_path)
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+
+        adb_output = (
+            "List of devices attached\n"
+            "R58M1234 device usb:1-1 product:panther model:Pixel_7 device:panther transport_id:1\n"
+            "192.168.1.9:5555 device product:panther_global model:Pixel_7 device:panther transport_id:2\n"
+            "emulator-5554 offline transport_id:3\n"
+            "ZY22UNAUTH unauthorized usb:1-2 product:panther model:Pixel_7 device:panther transport_id:4\n"
+        )
+        parsed = installer.parse_adb_devices(adb_output)
+        self.assertEqual(len(parsed), 4)
+        self.assertEqual(parsed[0]["connection"], "usb")
+        self.assertEqual(parsed[1]["connection"], "network")
+        self.assertEqual(parsed[2]["state"], "offline")
+        self.assertEqual(parsed[3]["state"], "unauthorized")
+
+        props = installer.parse_android_getprop(
+            "[ro.product.manufacturer]: [Google]\n"
+            "[ro.product.model]: [Pixel 7]\n"
+            "[ro.build.version.release]: [15]\n"
+            "[ro.build.version.sdk]: [35]\n"
+            "[ro.product.cpu.abi]: [arm64-v8a]\n"
+            "[ro.debuggable]: [0]\n"
+            "[ro.secure]: [1]\n"
+        )
+        self.assertEqual(props["ro.build.version.sdk"], "35")
+
+        frida_output = (
+            "Id                                  Type    Name\n"
+            "-------------------------------------------------------\n"
+            "local                               local   Local System\n"
+            "00008030-001A2B3C4D5E6F70           usb    iPhone 15\n"
+            "R58M1234                            usb    Pixel 7\n"
+        )
+        frida_devices = installer.parse_frida_ls_devices(frida_output)
+        self.assertEqual(len(frida_devices), 3)
+        self.assertEqual(frida_devices[1]["type"], "usb")
+
+        def completed(stdout="", returncode=0, stderr=""):
+            return mock.Mock(returncode=returncode, stdout=stdout, stderr=stderr)
+
+        def fake_which(name):
+            if name == "adb":
+                return "C:/tools/adb.exe"
+            if name == "frida-ls-devices":
+                return "C:/tools/frida-ls-devices.exe"
+            return None
+
+        def fake_run(command, **kwargs):
+            joined = " ".join(command)
+            if command[-2:] == ["devices", "-l"]:
+                return completed(adb_output)
+            if joined.endswith(" shell getprop"):
+                return completed(
+                    "[ro.product.manufacturer]: [Google]\n"
+                    "[ro.product.model]: [Pixel 7]\n"
+                    "[ro.build.version.release]: [15]\n"
+                    "[ro.build.version.sdk]: [35]\n"
+                    "[ro.product.cpu.abi]: [arm64-v8a]\n"
+                    "[ro.product.cpu.abilist]: [arm64-v8a,armeabi-v7a]\n"
+                    "[ro.build.type]: [user]\n"
+                    "[ro.debuggable]: [0]\n"
+                    "[ro.secure]: [1]\n"
+                )
+            if "for p in /system/bin/su" in joined:
+                return completed("/system/xbin/su\n")
+            if "if [ -e /data/local/tmp/frida-server ]" in joined:
+                return completed("17.14.1\n")
+            if command[0].endswith("frida-ls-devices.exe"):
+                return completed(frida_output)
+            return completed("", returncode=1, stderr="unexpected command")
+
+        with mock.patch.object(installer.shutil, "which", side_effect=fake_which):
+            with mock.patch.object(installer.subprocess, "run", side_effect=fake_run):
+                report = installer.build_device_inventory()
+
+        self.assertTrue(report["ok"])
+        self.assertTrue(report["read_only"])
+        self.assertEqual(len(report["android_devices"]), 2)
+        self.assertEqual(len(report["android_adb_entries"]), 4)
+        self.assertEqual(len(report["ios_devices"]), 1)
+        self.assertEqual(report["android_devices"][0]["properties"]["sdk"], 35)
+        self.assertTrue(report["android_devices"][0]["root"]["su_detected"])
+        self.assertEqual(report["android_devices"][0]["frida_server"]["version"], "17.14.1")
+        self.assertEqual(report["ios_devices"][0]["classification"], "ios")
+        self.assertEqual(report["targets_detected"], 3)
+        json.dumps(report)
+
+        with mock.patch.object(installer.shutil, "which", return_value=None):
+            empty_report = installer.build_device_inventory()
+        self.assertEqual(empty_report["android_devices"], [])
+        self.assertEqual(empty_report["android_adb_entries"], [])
+        self.assertEqual(empty_report["ios_devices"], [])
+        self.assertEqual(empty_report["targets_detected"], 0)
+        self.assertIn("No authorized Android ADB target", empty_report["hint"])
+
+        unauthorized_adb_output = (
+            "List of devices attached\n"
+            "ZY22UNAUTH unauthorized usb:1-2 product:panther model:Pixel_7 device:panther transport_id:4\n"
+        )
+
+        def fake_run_unauthorized(command, **kwargs):
+            if command[-2:] == ["devices", "-l"]:
+                return completed(unauthorized_adb_output)
+            if command[0].endswith("frida-ls-devices.exe"):
+                return completed("Id Type Name\n")
+            return completed("", returncode=1, stderr="unexpected command")
+
+        with mock.patch.object(installer.shutil, "which", side_effect=fake_which):
+            with mock.patch.object(installer.subprocess, "run", side_effect=fake_run_unauthorized):
+                unauthorized_report = installer.build_device_inventory()
+        self.assertEqual(unauthorized_report["android_devices"], [])
+        self.assertEqual(unauthorized_report["android_adb_entries"][0]["state"], "unauthorized")
+        self.assertEqual(unauthorized_report["targets_detected"], 0)
+        self.assertIn("unauthorized", unauthorized_report["hint"].lower())
 
     def test_09_docs_links_anchors_snapshot_and_zero_promo(self):
         forbidden = [

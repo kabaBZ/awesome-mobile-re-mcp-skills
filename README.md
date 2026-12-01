@@ -39,7 +39,7 @@
 3. **跨端与加密盲区**：未校验 iOS FairPlay `cryptid`、安卓 `.init_array` 字符串加密、Unity `global-metadata.dat` 魔数或 Hermes `.hbc` 字节码就直接静态反编译；
 4. **签名还原无真值对账**：AI 凭猜想生成 Python AES/HMAC 脚本，因 Hex 大小写、JSON 紧凑序列化或有符号 `byte` 细节差异，算出的结果与真实抓包完全不一致。
 
-为此，本仓库提供一套真正工程闭环的 **「8 大移动端逆向 `SKILL.md` + 8 个零依赖本地初筛 Python/Frida 脚本 + `install.py --doctor` 环境诊断 + 50+ 定期 HTTP 巡验的逆向 MCP 链接矩阵」**。
+为此，本仓库提供一套真正工程闭环的 **「8 大移动端逆向 `SKILL.md` + 8 个零依赖本地初筛 Python/Frida 脚本 + `install.py --doctor` 主机诊断 + `install.py --device-info` 真机目标预检 + 50+ 定期 HTTP 巡验的逆向 MCP 链接矩阵」**。
 
 ---
 
@@ -112,12 +112,16 @@ cd awesome-mobile-re-mcp-skills
 # 1. 严格版工具链与 MCP 协议握手自检（校验退出码、Node/Python 最低版本、真机 Frida 版本对齐与 JSON-RPC 2.0 握手）
 python install.py --doctor --profile android-re --strict --smoke-mcp
 
-# 2. 安全安装全部 8 个 Skills（含配套 scripts/；若本地已有修改默认保护不覆盖，强制升级加 --force 自动备份）
+# 2. 插上测试机后的只读预检：Android 设备属性、su/frida-server、Frida 可见的 iOS 设备
+python install.py --device-info
+python install.py --device-info --json
+
+# 3. 安全安装全部 8 个 Skills（含配套 scripts/；若本地已有修改默认保护不覆盖，强制升级加 --force 自动备份）
 python install.py --target antigravity                 # 安装为 Google Antigravity 全局插件
 python install.py --target claude                      # 安装到 Claude Code (~/.claude/skills/)
 python install.py --target workspace --dir /path/proj  # 安装到指定项目 (.agents/skills/，适配 Cursor / Windsurf / Codex)
 
-# 3. 基于 configs/dependencies.lock.json 导出多客户端无占位符配置（支持 --auto-device 自动注入当前连接手机序列号）
+# 4. 基于 configs/dependencies.lock.json 导出多客户端无占位符配置（支持 --auto-device 自动注入当前连接手机序列号）
 python install.py --render-mcp --profile android-re --client claude --auto-device
 python install.py --render-mcp --profile android-re --client vscode --output .vscode/mcp.json
 python install.py --render-mcp --profile android-re --client codex --output ~/.codex/config.toml
@@ -131,6 +135,61 @@ python install.py --render-mcp --profile android-re --client codex --output ~/.c
 | **Python 系 MCP（`uvx` 托管）** | `uv >= 0.4.0`（自动拉取隔离 `Python 3.12`） | 即使宿主机默认 Python 为 3.8，配置已显式锁定 `uvx --python 3.12` 与固定包版本 / 40 位 Commit SHA。 |
 | **Node 系 MCP（`npx` 托管）** | `Node.js >= 22.12`（启用 `cyberchef` 需 `>= 24.0`） | `frida-mobile-mcp@0.7.3` 要求 `>=22.12`；`cyberchef-mcp` 上游 `4.x` 锁死 Node 26，本仓已锁定兼容 LTS 的 `3.11.0`。 |
 | **伴随逆向宿主软件** | `IDA >= 8.3` · `Ghidra >= 12.1.4` · `Frida 16/17` · `mitmproxy >= 12.3.0` | `mitmproxy --emudhra` 需 `>= 12.3.0`；真机 `frida-server` 主版本号必须与宿主机对齐。 |
+
+### 插上 Android 或 iOS 后，实际输出什么样？
+
+`--doctor` 检查的是**主机工具链**；`--device-info` 检查的是**目标设备是否真的连上、授权并可被 ADB/Frida 看见**。两者不能互相替代。该命令只读，不会安装 `frida-server`、不会执行 `su`、不会附加进程。
+
+Android 设备连接并授权后，文本模式会给出类似下面的摘要（序列号在普通文本中只保留末 4 位，`--json` 保留完整值）：
+
+```text
+=== Mobile Target Preflight (read-only) ===
+Host: Windows 11 AMD64
+Dynamic support: Android=yes | iOS=no | iOS static=yes
+
+Android ADB entries: 1 (active/queryable: 1)
+  [ANDROID] serial=****c42a state=device connection=usb
+    model=Google Pixel 8 | Android=15 SDK=35 | ABI=arm64-v8a
+    debuggable=no secure=yes | su=no | frida-server=17.14.1
+
+iOS devices visible to Frida: 0
+  [IOS] no iOS device could be identified from frida-ls-devices
+```
+
+如果手机已经出现在 ADB 列表但尚未授权，输出会明确停在预检阶段：
+
+```text
+Android ADB entries: 1 (active/queryable: 0)
+  [ANDROID] serial=****c42a state=unauthorized connection=usb
+
+Hint: ADB sees a device but it is unauthorized. Unlock the phone and accept the USB debugging RSA prompt.
+```
+
+没有设备时，`--device-info --json` 不会编造机型，而是返回空数组和明确提示：
+
+```json
+{
+  "ok": true,
+  "read_only": true,
+  "android_devices": [],
+  "android_adb_entries": [],
+  "frida_devices": [],
+  "ios_devices": [],
+  "targets_detected": 0,
+  "hint": "No authorized Android ADB target or Frida-visible iOS target detected. Connect a test device, accept USB debugging/trust, and rerun."
+}
+```
+
+设备连上后，真正的内容由 MCP 工具按需返回，而不是安装器一次性生成一份“看起来很完整”的逆向报告：
+
+| 目标 | 典型调用 | 实际输出形态 |
+| :--- | :--- | :--- |
+| Android + `FlashZ/adb-mcp` | `get_devices`、`get_device_properties`、`get_package_info`、`logcat_dump` | 结构化 JSON：序列号、型号、Android/SDK、ABI、包信息、安装状态、日志字段 `{time,pid,tid,level,tag,message}`。 |
+| Android/iOS + `monkeywave/frida-mobile-mcp` | `get_app_info`、`explore_app`、`hook_method`、`frida_server_status` | 成功结果通常含 `result`、`evidence_id`、`limitations[]`、`coverage`、`session_context`、`suggested_next`；错误含 `code`、`category`、`retryable`、`remediation`。 |
+| iOS 静态文件 | `macho_ipa_triage.py Target.ipa --json` | 跨 Windows/Linux/macOS 的 Mach-O/IPA 初筛：`bundle_id`、版本、最低 iOS、`fairplay_cryptid`、`fairplay_encrypted`、CPU slice 与符号特征。 |
+| iOS 真机动态 | `frida-mobile-mcp` + `lldb-mcp` | 仅在 macOS/Darwin 下完整可用，需要已信任的 iPhone、越狱设备上的 `frida-server` 或 Frida Gadget；输出为设备/进程、ObjC Hook 参数、TLS 抓包和 LLDB 断点结果。Windows 只会提示 `ios_dynamic_supported=false`，不会把普通 USB 设备误判为已可注入 iPhone。 |
+
+因此，最稳妥的顺序是：先跑 `--device-info` 确认真机可见性，再跑 `--doctor` 确认主机工具，最后用 `--render-mcp --auto-device` 生成只面向当前设备的 MCP 配置。
 
 <details>
 <summary>展开查看纯手动复制命令（Windows PowerShell / macOS / Linux）</summary>

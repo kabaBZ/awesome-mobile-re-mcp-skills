@@ -5,8 +5,10 @@ Capabilities:
 1. Safe non-destructive Skill/Plugin installation (SHA-256 diff check, timestamped backup, transactional per-file sync with rollback)
 2. Multi-client MCP config generator (`claude`, `antigravity`, `cursor`, `vscode`, `codex` TOML) backed by `configs/dependencies.lock.json`
 3. Version-aware toolchain Doctor (`--strict`, Node/Python engine checks, Frida device parity, and JSON-RPC 2.0 MCP stdio smoke test)
+4. Read-only target inventory (`--device-info`) for Android ADB and Frida-visible iOS device preflight
 
 Usage:
+    python install.py --device-info [--json]
     python install.py --doctor [--profile android-re] [--strict] [--smoke-mcp] [--json]
     python install.py --render-mcp --profile android-re --client claude|vscode|codex [--auto-device] [--output FILE]
     python install.py --target claude|antigravity|workspace|all [--force] [--dry-run]
@@ -187,22 +189,396 @@ def probe_tool(binary_candidates, args=None, min_ver=None, version_constraint=No
         return {"present": True, "ok": False, "version": None, "path": exe, "detail": f"Probe error: {exc}"}
 
 
+def run_capture(command, args, timeout=8):
+    """Run a read-only command and return stable, JSON-serializable output."""
+    try:
+        proc = subprocess.run(
+            [command] + list(args),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+        return {
+            "ok": proc.returncode == 0,
+            "returncode": proc.returncode,
+            "stdout": (proc.stdout or "").strip(),
+            "stderr": (proc.stderr or "").strip(),
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "returncode": None,
+            "stdout": "",
+            "stderr": str(exc),
+        }
+
+
+def parse_adb_devices(output):
+    """Parse `adb devices -l` without assuming that only `state == device` rows exist."""
+    devices = []
+    for raw_line in (output or "").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("*") or line.lower().startswith("list of devices"):
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+
+        serial = parts[0]
+        state = parts[1]
+        rest = parts[2:]
+        if state == "no" and rest and rest[0] == "permissions":
+            state = "no permissions"
+            rest = rest[1:]
+
+        attributes = {}
+        for token in rest:
+            if ":" in token:
+                key, value = token.split(":", 1)
+                attributes[key] = value
+
+        if serial.startswith("emulator-"):
+            connection = "emulator"
+        elif ":" in serial:
+            connection = "network"
+        elif attributes.get("usb") or attributes.get("transport_id"):
+            connection = "usb"
+        else:
+            connection = "unknown"
+
+        devices.append(
+            {
+                "serial": serial,
+                "state": state,
+                "connection": connection,
+                "adb_attributes": attributes,
+            }
+        )
+    return devices
+
+
+def parse_android_getprop(output):
+    """Parse Android `[key]: [value]` getprop output into a plain dictionary."""
+    props = {}
+    for line in (output or "").splitlines():
+        match = re.match(r"^\[([^\]]+)\]: \[(.*)\]\s*$", line)
+        if match:
+            props[match.group(1)] = match.group(2)
+    return props
+
+
+def parse_frida_ls_devices(output):
+    """Parse the whitespace table emitted by `frida-ls-devices`."""
+    devices = []
+    for raw_line in (output or "").splitlines():
+        line = raw_line.strip()
+        if not line or line.lower().startswith("id "):
+            continue
+        if set(line.replace(" ", "")) <= {"-", "="}:
+            continue
+        parts = line.split(None, 2)
+        if len(parts) < 3:
+            continue
+        device_id, device_type, device_name = parts
+        devices.append(
+            {
+                "id": device_id,
+                "type": device_type.lower(),
+                "name": device_name.strip(),
+            }
+        )
+    return devices
+
+
+def _as_bool_prop(value):
+    return str(value).strip().lower() in ("1", "true", "yes")
+
+
+def _as_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _first_line(text):
+    for line in (text or "").splitlines():
+        stripped = line.strip()
+        if stripped:
+            return stripped
+    return None
+
+
+def _classify_frida_device(device, android_serials):
+    if device["type"] != "usb":
+        return "host_transport"
+    if device["id"] in android_serials:
+        return "android"
+    if re.search(r"\b(iphone|ipad|ipod|apple)\b", device["name"], re.IGNORECASE):
+        return "ios"
+    return "unknown_usb"
+
+
+def _query_android_device(adb_exe, device):
+    serial = device["serial"]
+    warnings = []
+    prop_result = run_capture(adb_exe, ["-s", serial, "shell", "getprop"], timeout=10)
+    props = parse_android_getprop(prop_result["stdout"])
+    if not prop_result["ok"]:
+        warnings.append(f"getprop failed: {_first_line(prop_result['stderr']) or 'unknown error'}")
+    elif not props:
+        warnings.append("getprop returned no parseable Android properties")
+
+    su_script = (
+        "for p in /system/bin/su /system/xbin/su /sbin/su /data/adb/ksu/bin/su; "
+        'do if [ -e "$p" ]; then echo "$p"; exit 0; fi; done; '
+        "command -v su 2>/dev/null || true"
+    )
+    su_result = run_capture(adb_exe, ["-s", serial, "shell", su_script], timeout=6)
+    su_path = _first_line(su_result["stdout"])
+    if not su_result["ok"]:
+        warnings.append(f"su detection failed: {_first_line(su_result['stderr']) or 'unknown error'}")
+
+    frida_script = (
+        "if [ -e /data/local/tmp/frida-server ]; then "
+        "if [ -x /data/local/tmp/frida-server ]; then "
+        "/data/local/tmp/frida-server --version 2>/dev/null || echo PRESENT; "
+        "else echo PRESENT_NOT_EXECUTABLE; fi; "
+        "else echo MISSING; fi"
+    )
+    frida_result = run_capture(adb_exe, ["-s", serial, "shell", frida_script], timeout=6)
+    frida_line = _first_line(frida_result["stdout"]) or ""
+    frida_present = frida_line not in ("", "MISSING")
+    frida_executable = frida_present and frida_line != "PRESENT_NOT_EXECUTABLE"
+    frida_version = parse_semver(frida_line) if frida_executable else None
+    if not frida_result["ok"]:
+        warnings.append(f"frida-server check failed: {_first_line(frida_result['stderr']) or 'unknown error'}")
+
+    normalized_props = {
+        "manufacturer": props.get("ro.product.manufacturer"),
+        "brand": props.get("ro.product.brand"),
+        "model": props.get("ro.product.model"),
+        "device": props.get("ro.product.device"),
+        "product": props.get("ro.product.product"),
+        "android_release": props.get("ro.build.version.release"),
+        "sdk": _as_int(props.get("ro.build.version.sdk")),
+        "cpu_abi": props.get("ro.product.cpu.abi"),
+        "cpu_abilist": props.get("ro.product.cpu.abilist"),
+        "build_type": props.get("ro.build.type"),
+        "debuggable": _as_bool_prop(props.get("ro.debuggable")),
+        "secure": _as_bool_prop(props.get("ro.secure")),
+        "fingerprint": props.get("ro.build.fingerprint"),
+    }
+
+    return {
+        "serial": serial,
+        "state": device["state"],
+        "connection": device["connection"],
+        "adb_attributes": device["adb_attributes"],
+        "properties": normalized_props,
+        "root": {
+            "su_detected": bool(su_path),
+            "su_path": su_path,
+        },
+        "frida_server": {
+            "path": "/data/local/tmp/frida-server",
+            "present": frida_present,
+            "executable": frida_executable,
+            "version": format_version_tuple(frida_version) if frida_version else None,
+        },
+        "warnings": warnings,
+    }
+
+
+def build_device_inventory():
+    """Collect a read-only Android/Frida target inventory without changing the device."""
+    host_system = platform.system()
+    adb_exe = shutil.which("adb")
+    frida_ls_exe = shutil.which("frida-ls-devices")
+    warnings = []
+
+    android_entries = []
+    if adb_exe:
+        adb_result = run_capture(adb_exe, ["devices", "-l"], timeout=8)
+        if adb_result["ok"]:
+            android_entries = parse_adb_devices(adb_result["stdout"])
+        else:
+            warnings.append(f"adb devices -l failed: {_first_line(adb_result['stderr']) or 'unknown error'}")
+    else:
+        warnings.append("adb not found; Android target inventory skipped")
+
+    android_devices = []
+    for device in android_entries:
+        if device["state"] == "device":
+            android_devices.append(_query_android_device(adb_exe, device))
+
+    frida_devices = []
+    if frida_ls_exe:
+        frida_result = run_capture(frida_ls_exe, [], timeout=6)
+        if frida_result["ok"]:
+            frida_devices = parse_frida_ls_devices(frida_result["stdout"])
+        else:
+            warnings.append(
+                f"frida-ls-devices failed: {_first_line(frida_result['stderr']) or 'unknown error'}"
+            )
+    else:
+        warnings.append("frida-ls-devices not found; iOS/Frida target visibility skipped")
+
+    android_serials = {device["serial"] for device in android_devices}
+    ios_devices = []
+    unknown_usb_devices = []
+    for device in frida_devices:
+        classification = _classify_frida_device(device, android_serials)
+        item = dict(device)
+        item["classification"] = classification
+        if classification == "ios":
+            item["confidence"] = "name_heuristic"
+            ios_devices.append(item)
+        elif classification == "unknown_usb":
+            unknown_usb_devices.append(item)
+
+    io_platform_supported = host_system == "Darwin"
+    if android_devices:
+        hint = "Android target ready. Run --doctor for host readiness, then render config with --auto-device."
+    elif android_entries:
+        states = {device["state"] for device in android_entries}
+        if "unauthorized" in states:
+            hint = "ADB sees a device but it is unauthorized. Unlock the phone and accept the USB debugging RSA prompt."
+        elif "offline" in states:
+            hint = "ADB sees an offline device. Reconnect USB, restart the ADB server, and verify the cable/driver."
+        else:
+            hint = f"ADB sees a device in state(s) {', '.join(sorted(states))}; no active target is ready yet."
+    elif ios_devices:
+        if io_platform_supported:
+            hint = "Frida-visible iOS target detected. Verify jailbreak/Gadget access with `frida-ps -U`."
+        else:
+            hint = (
+                "Frida-visible iOS target detected, but the LLDB/debugserver workflow requires macOS. "
+                "Static IPA triage still runs on this host."
+            )
+    elif unknown_usb_devices:
+        hint = "A Frida USB target was detected but could not be labeled as iOS. Inspect it with `frida-ps -U`."
+    else:
+        hint = (
+            "No authorized Android ADB target or Frida-visible iOS target detected. "
+            "Connect a test device, accept USB debugging/trust, and rerun."
+        )
+
+    return {
+        "schema_version": "1.0",
+        "ok": True,
+        "read_only": True,
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "host": {
+            "system": host_system,
+            "release": platform.release(),
+            "machine": platform.machine(),
+            "android_dynamic_supported": True,
+            "ios_static_supported": True,
+            "ios_dynamic_supported": io_platform_supported,
+        },
+        "tools": {
+            "adb": {"present": bool(adb_exe), "path": adb_exe},
+            "frida_ls_devices": {"present": bool(frida_ls_exe), "path": frida_ls_exe},
+        },
+        "android_devices": android_devices,
+        "android_adb_entries": android_entries,
+        "frida_devices": frida_devices,
+        "ios_devices": ios_devices,
+        "unknown_frida_usb_devices": unknown_usb_devices,
+        "targets_detected": len(android_devices) + len(ios_devices),
+        "warnings": warnings,
+        "hint": hint,
+    }
+
+
+def _short_target_id(value):
+    if not value:
+        return "?"
+    if len(value) <= 4:
+        return "****"
+    return "****" + value[-4:]
+
+
+def print_device_inventory(report):
+    host = report["host"]
+    yes_no = lambda value: "yes" if value else "no"
+    print("=== Mobile Target Preflight (read-only) ===")
+    print(f"Host: {host['system']} {host['release']} ({host['machine']})")
+    print(
+        "Dynamic support: "
+        f"Android={yes_no(host['android_dynamic_supported'])} | "
+        f"iOS={yes_no(host['ios_dynamic_supported'])} | "
+        f"iOS static={yes_no(host['ios_static_supported'])}"
+    )
+    for tool_name, tool_info in report["tools"].items():
+        state = tool_info["path"] if tool_info["present"] else "not found"
+        print(f"Tool {tool_name:18s}: {state}")
+
+    print(
+        f"\nAndroid ADB entries: {len(report['android_adb_entries'])} "
+        f"(active/queryable: {len(report['android_devices'])})"
+    )
+    for device in report["android_adb_entries"]:
+        if device["state"] != "device":
+            print(
+                f"  [ANDROID] serial={_short_target_id(device['serial'])} "
+                f"state={device['state']} connection={device['connection']}"
+            )
+    for device in report["android_devices"]:
+        props = device["properties"]
+        print(
+            f"  [ANDROID] serial={_short_target_id(device['serial'])} "
+            f"state={device['state']} connection={device['connection']}"
+        )
+        print(
+            f"    model={props.get('manufacturer') or '?'} {props.get('model') or '?'} | "
+            f"Android={props.get('android_release') or '?'} SDK={props.get('sdk') or '?'} | "
+            f"ABI={props.get('cpu_abi') or '?'}"
+        )
+        print(
+            f"    debuggable={yes_no(props.get('debuggable'))} secure={yes_no(props.get('secure'))} | "
+            f"su={'yes' if device['root']['su_detected'] else 'no'} | "
+            f"frida-server={device['frida_server']['version'] or ('present' if device['frida_server']['present'] else 'missing')}"
+        )
+        for warning in device["warnings"]:
+            print(f"    [WARN] {warning}")
+
+    print(f"\niOS devices visible to Frida: {len(report['ios_devices'])}")
+    for device in report["ios_devices"]:
+        print(
+            f"  [IOS?] id={_short_target_id(device['id'])} type={device['type']} "
+            f"name={device['name']} confidence={device['confidence']}"
+        )
+    if not report["ios_devices"]:
+        print("  [IOS] no iOS device could be identified from frida-ls-devices")
+
+    if report["unknown_frida_usb_devices"]:
+        print(f"\nUnclassified Frida USB devices: {len(report['unknown_frida_usb_devices'])}")
+        for device in report["unknown_frida_usb_devices"]:
+            print(f"  [USB?] id={_short_target_id(device['id'])} name={device['name']}")
+
+    if report["warnings"]:
+        print("\nWarnings:")
+        for warning in report["warnings"]:
+            print(f"  [WARN] {warning}")
+    print(f"\nHint: {report['hint']}")
+
+
 def detect_connected_adb_devices():
     adb_exe = shutil.which("adb")
     if not adb_exe:
         return []
-    try:
-        proc = subprocess.run([adb_exe, "devices"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
-        if proc.returncode != 0:
-            return []
-        serials = []
-        for line in proc.stdout.splitlines()[1:]:
-            parts = line.strip().split()
-            if len(parts) >= 2 and parts[1] == "device":
-                serials.append(parts[0])
-        return serials
-    except Exception:
+    result = run_capture(adb_exe, ["devices", "-l"], timeout=5)
+    if not result["ok"]:
         return []
+    return [
+        device["serial"]
+        for device in parse_adb_devices(result["stdout"])
+        if device["state"] == "device"
+    ]
 
 
 def check_frida_device_parity(host_frida_ver):
@@ -796,11 +1172,16 @@ def main():
     _configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Safe installer, multi-client MCP renderer, and toolchain doctor.")
     parser.add_argument("--_internal-mcp-echo", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--device-info",
+        action="store_true",
+        help="Read-only Android/Frida target inventory (no install or device changes)",
+    )
     parser.add_argument("--doctor", action="store_true", help="Diagnose local RE & MCP version prerequisites")
     parser.add_argument("--strict", action="store_true", help="Exit non-zero if any required doctor check fails")
     parser.add_argument("--smoke-mcp", action="store_true", help="Run JSON-RPC 2.0 MCP stdio handshake smoke test")
     parser.add_argument("--smoke-server", help="Optional lockfile server name to live-handshake via stdio")
-    parser.add_argument("--json", action="store_true", help="Output structured JSON for --doctor")
+    parser.add_argument("--json", action="store_true", help="Output structured JSON for --device-info or --doctor")
     parser.add_argument("--list", action="store_true", help="List all bundled Mobile RE skills")
 
     parser.add_argument("--render-mcp", action="store_true", help="Render pinned MCP config for a target client")
@@ -840,6 +1221,14 @@ def main():
     if args.list:
         for idx, sk in enumerate(discover_skills(), 1):
             print(f"{idx}. {sk}")
+        return
+
+    if args.device_info:
+        report = build_device_inventory()
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print_device_inventory(report)
         return
 
     if args.render_mcp:
